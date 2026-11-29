@@ -1,6 +1,9 @@
 # pet-care-v2
 
 Google Calendar: [добавление событий из мобильного приложения](docs/google-calendar.md).
+
+[Тестовая сборка iOS для Firebase Test Lab](docs/ios-ipa-ci.md).
+
 ## Быстрый старт
 
 Подробная инструкция по локальному запуску через VS Code: [SETUP-VSCODE.md](SETUP-VSCODE.md)
