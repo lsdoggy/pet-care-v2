@@ -18,7 +18,7 @@ import type { Language } from '../i18n/language';
 
 import type { PetDto, PetSex, PetSpecies } from '../api/types';
 
-export type PetFieldName = 'name' | 'species' | 'breed' | 'birthDate' | 'weightKg';
+export type PetFieldName = keyof PetFormValues;
 
 export type PetFieldErrors = Partial<Record<PetFieldName, string>>;
 

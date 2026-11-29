@@ -1,8 +1,8 @@
 {
   "expo": {
     "name": "mobile",
-    "slug": "mobile",
-    "version": "1.0.0",
+    "slug": "pet-care-v2",
+    "version": "0.0.1",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
@@ -22,6 +22,7 @@
       "supportsTablet": true
     },
     "android": {
+      "versionCode": 2,
       "adaptiveIcon": {
         "backgroundColor": "#E6F4FE",
         "foregroundImage": "./assets/android-icon-foreground.png",
@@ -33,6 +34,12 @@
     },
     "web": {
       "favicon": "./assets/favicon.png"
-    }
+    },
+    "extra": {
+      "eas": {
+        "projectId": "bc45dcb7-7a7e-4b37-90e5-5284b96cc700"
+      }
+    },
+    "owner": "lsdoggys-team"
   }
 }

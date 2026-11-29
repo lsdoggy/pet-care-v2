@@ -2,7 +2,7 @@
 
 Этот каталог фиксирует **реализованное поведение**, исследованное по исходному коду и существующим backend-тестам. Это не roadmap, не предложение реализовать перечисленные функции заново и не отчёт об успешном прогоне приложения.
 
-Спецификации сверены 2026-11-14 с исходниками ветки `codex/43-localization` на коммите `67c6a49` и локальными изменениями web-клиента.
+Спецификации сверены 2026-11-29 с исходниками репозитория после интеграции изменений alpha-android-push, alpha-email-recovery, alpha-iphone-web-push, alpha-private-data и alpha-production-operations.
 
 ## Карта возможностей
 
@@ -18,6 +18,7 @@
 | [notifications](specs/notifications/spec.md) | Напоминания, устройства, настройки и доставка |
 | [web-client](specs/web-client/spec.md) | Реальные маршруты web, dashboard и доступные действия |
 | [mobile-client](specs/mobile-client/spec.md) | Подключённые экраны mobile, сессия, dashboard и push-регистрация |
+| [alpha-operations](specs/alpha-operations/spec.md) | Развёртывание, мониторинг, резервное копирование и управление участниками альфы |
 
 ## Как читать baseline
 
