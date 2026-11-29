@@ -5,6 +5,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 
 import com.petcare.backend.pet.PetEntity;
+import com.petcare.backend.pet.PetSex;
 import com.petcare.backend.pet.PetSpecies;
 
 public record PetDto(
@@ -12,6 +13,7 @@ public record PetDto(
         Long ownerId,
         String name,
         PetSpecies species,
+        PetSex sex,
         LocalDate birthDate,
         String photoUrl,
         Instant createdAt,
@@ -27,6 +29,7 @@ public record PetDto(
                 entity.getOwnerId(),
                 entity.getName(),
                 entity.getSpecies(),
+                entity.getSex(),
                 entity.getBirthDate(),
                 entity.getPhotoUrl(),
                 entity.getCreatedAt(),

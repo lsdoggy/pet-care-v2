@@ -71,6 +71,38 @@ class PetFlowTest {
     }
 
     @Test
+    void petSexCanBeSetPreservedAndCleared() throws Exception {
+        String token = registerAndLogin(uniqueEmail());
+        String authorization = "Bearer " + token;
+        String body = mockMvc.perform(post("/api/v1/pets")
+                        .header("Authorization", authorization)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(JSON.writeValueAsString(Map.of("name", "Luna", "species", "CAT", "sex", "FEMALE"))))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.sex").value("FEMALE"))
+                .andReturn().getResponse().getContentAsString();
+        String path = "/api/v1/pets/" + JSON.readTree(body).get("id").asLong();
+
+        mockMvc.perform(patch(path)
+                        .header("Authorization", authorization)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(JSON.writeValueAsString(Map.of("breed", "Siamese"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.sex").value("FEMALE"));
+
+        mockMvc.perform(patch(path)
+                        .header("Authorization", authorization)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(JSON.writeValueAsString(Map.of("sex", "UNKNOWN"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.sex").value("UNKNOWN"));
+
+        mockMvc.perform(get(path).header("Authorization", authorization))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.sex").value("UNKNOWN"));
+    }
+
+    @Test
     void createListGetPatchDeleteFlow() throws Exception {
         String token = registerAndLogin(uniqueEmail());
 
@@ -83,7 +115,8 @@ class PetFlowTest {
 
         mockMvc.perform(get("/api/v1/pets/" + id).header("Authorization", "Bearer " + token))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.name").value("Rex"));
+                .andExpect(jsonPath("$.name").value("Rex"))
+                .andExpect(jsonPath("$.sex").value("UNKNOWN"));
 
         // PATCH: rename only — species/birthDate must stay untouched.
         mockMvc.perform(patch("/api/v1/pets/" + id)

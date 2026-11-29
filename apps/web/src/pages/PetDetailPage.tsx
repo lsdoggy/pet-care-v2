@@ -5,7 +5,7 @@ import type { ReactNode } from 'react'
 import { Navigate, useNavigate, useParams } from 'react-router-dom'
 import { api } from '../api/client'
 import type { CareTaskDto, PetDto, VetAppointmentDto } from '../api/types'
-import { ENGLISH_SPECIES_LABELS, SPECIES_LABELS } from '../api/types'
+import { ENGLISH_SPECIES_LABELS, PET_SEX_LABELS, SPECIES_LABELS } from '../api/types'
 import { tokenStore } from '../auth/tokenStore'
 import { useAuth } from '../auth/useAuth'
 import ConfirmDialog from '../components/ConfirmDialog'
@@ -121,6 +121,7 @@ export default function PetDetailPage() {
           <h1 className="pc-petdetail__name">{pet.name}</h1>
           <dl className="pc-petdetail__facts">
             <FactRow label={language === 'ru' ? 'Вид' : 'Species'} value={(language === 'ru' ? SPECIES_LABELS : ENGLISH_SPECIES_LABELS)[pet.species]} />
+            <FactRow label={language === 'ru' ? 'Пол' : 'Sex'} value={PET_SEX_LABELS[language][pet.sex ?? 'UNKNOWN']} />
             <FactRow label={language === 'ru' ? 'Порода' : 'Breed'} value={formatPetBreed(pet.breed)} />
             <FactRow label={language === 'ru' ? 'Возраст' : 'Age'} value={pet.birthDate ? formatPetAge(pet.birthDate, undefined, language) : EMPTY_VALUE_PLACEHOLDER} />
             <FactRow label={language === 'ru' ? 'Дата рождения' : 'Birth date'} value={formatBirthDateRu(pet.birthDate, language)} />

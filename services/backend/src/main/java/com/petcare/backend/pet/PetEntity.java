@@ -43,6 +43,10 @@ public class PetEntity {
     @Column(length = 80)
     private String breed;
 
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 7)
+    private PetSex sex = PetSex.UNKNOWN;
+
     /** Design Sprint 3: optional weight in kilograms, must be > 0 when set (V10 migration). */
     @Column(name = "weight_kg", precision = 6, scale = 2)
     private BigDecimal weightKg;
@@ -118,6 +122,14 @@ public class PetEntity {
 
     public void setPhotoUrl(String photoUrl) {
         this.photoUrl = photoUrl;
+    }
+
+    public PetSex getSex() {
+        return sex;
+    }
+
+    public void setSex(PetSex sex) {
+        this.sex = sex;
     }
 
     public String getBreed() {

@@ -54,6 +54,14 @@ export interface ApiErrorBody {
   timestamp: string
 }
 
+export type PetSex = 'UNKNOWN' | 'MALE' | 'FEMALE'
+
+export const PET_SEXES: readonly PetSex[] = ['UNKNOWN', 'MALE', 'FEMALE']
+export const PET_SEX_LABELS = {
+  ru: { UNKNOWN: 'Не указан', MALE: 'Самец', FEMALE: 'Самка' },
+  en: { UNKNOWN: 'Not specified', MALE: 'Male', FEMALE: 'Female' },
+}
+
 export type PetSpecies =
   | 'DOG'
   | 'CAT'
@@ -106,6 +114,7 @@ export interface PetDto {
   species: PetSpecies
   birthDate: string | null
   photoUrl: string | null
+  sex: PetSex
   /** Design Sprint 3 (backend V10 migration): optional breed, ≤ 80 chars. */
   breed: string | null
   /** Design Sprint 3 (backend V10 migration): optional weight in kg, > 0. */
@@ -118,6 +127,7 @@ export interface CreatePetRequest {
   name: string
   species: PetSpecies
   birthDate?: string | null
+  sex?: PetSex
   /** Design Sprint 3: optional new fields — old clients keep omitting them (backward compatible). */
   breed?: string | null
   weightKg?: number | null
@@ -127,6 +137,7 @@ export interface UpdatePetRequest {
   name?: string
   species?: PetSpecies
   birthDate?: string | null
+  sex?: PetSex
   breed?: string | null
   weightKg?: number | null
 }

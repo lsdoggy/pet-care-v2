@@ -14,7 +14,7 @@
  * Тексты ошибок — на русском (требование дизайн-спринта).
  */
 
-import type { PetSpecies } from '../api/types'
+import type { PetSex, PetSpecies } from '../api/types'
 
 export type PetFieldName = 'name' | 'species' | 'breed' | 'birthDate' | 'weightKg'
 
@@ -24,6 +24,7 @@ export interface PetFormValues {
   name: string
   /** '' означает «не выбрано» в <select>. */
   species: PetSpecies | ''
+  sex: PetSex
   breed: string
   /** ISO yyyy-mm-dd или ''. */
   birthDate: string
