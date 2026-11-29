@@ -87,9 +87,9 @@ JAR запустился на отдельном PostgreSQL 17.12. Flyway при
 до версии V23, `GET /api/v1/health` вернул `200 OK`,
 `application/json` и `{"status":"ok"}`.
 
-GitHub Actions `Tests / backend` запускает `./mvnw --batch-mode clean test`
-на Temurin 25. У этапа #80 пока нет результата GitHub Actions, изменения
-проверены в локальной ветке.
+В GitHub Actions проверка `Tests / backend` выполнила
+`./mvnw --batch-mode clean test` на Temurin 25. Прошли все 78 тестов.
+Проверки web и mobile также прошли. [Прогон PR #84](https://github.com/lsdoggy/pet-care-v2/actions/runs/46300979983)
 
 ## Контракты для сохранения
 
