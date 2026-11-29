@@ -206,7 +206,7 @@ export function PetFormScreen({ petId }: Props) {
               key={s}
               onPress={() => setField('species', s)}
               style={[styles.chip, values.species === s && styles.chipActive]}
-              accessibilityRole="radiobutton"
+              accessibilityRole="radio"
               accessibilityState={{ selected: values.species === s }}
             >
               <Text style={[styles.chipText, values.species === s && styles.chipTextActive]}>
