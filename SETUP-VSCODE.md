@@ -47,7 +47,7 @@ code pet-care-v2
 cd services/backend
 ./mvnw spring-boot:run        # Windows: mvnw.cmd spring-boot:run
 ```
-Признак готовности: лог `Started BackendApplication in ... seconds`.
+Признак готовности: лог `Started BackendApplication.Companion in ... seconds`.
 
 Проверка (в любом другом терминале или браузере):
 ```bash
@@ -99,8 +99,9 @@ npm install
 npm run dev
 ```
 Откройте http://localhost:5173. На экране входа используйте существующий
-аккаунт из локальной базы. После входа откроется главная страница с питомцами.
-Проверить прокси Vite можно командой
+аккаунт из локальной базы. Для новой базы создайте тестовый аккаунт по
+[инструкции по приглашениям](README.md#приглашения-на-альфу). После входа
+откроется главная страница с питомцами. Проверить прокси Vite можно командой
 `curl --fail http://localhost:5173/api/v1/health`.
 
 ### 3.3. Mobile (Expo)
