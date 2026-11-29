@@ -283,7 +283,7 @@ class VetService(
                 TransactionSynchronizationManager.registerSynchronization(object : TransactionSynchronization {
                     override fun afterCompletion(status: Int) {
                         if (status == TransactionSynchronization.STATUS_ROLLED_BACK) {
-                            fileStorageService.deleteRecordAttachment(attachment.url())
+                            fileStorageService.deleteRecordAttachment(attachment.url)
                         }
                     }
                 })
@@ -293,7 +293,7 @@ class VetService(
             throw InvalidFileException("Failed to read uploaded file")
         }
         val attachments = RecordDto.parseAttachments(record.attachmentsJson).toMutableList()
-        attachments.add(AttachmentDto(stored.url(), stored.name(), stored.type(), stored.size()))
+        attachments.add(AttachmentDto(stored.url, stored.name, stored.type, stored.size))
         record.attachmentsJson = RecordDto.writeAttachments(attachments)
         return toRecordDto(record)
     }

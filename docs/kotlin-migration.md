@@ -1,10 +1,10 @@
 # Переход backend Pet Care на Kotlin
 
-Backend использует Java и Kotlin, JDK 25, Spring Boot 4.0.9 и Maven Wrapper
-3.10.0. Миграция сохраняет контракт `/api/v1` и схему PostgreSQL.
-Исходники находятся в `services/backend/src/main/java` и
-`services/backend/src/main/kotlin`, интеграционные тесты — в
-`services/backend/src/test/java`. Сборка также поддерживает `src/test/kotlin`.
+Код приложения находится в `services/backend/src/main/kotlin`. Проект
+использует Kotlin 2.3.21, JDK 25, Spring Boot 4.0.9 и Maven Wrapper 3.10.0.
+Контракт `/api/v1` и схема PostgreSQL сохранены. Интеграционные тесты
+находятся в `services/backend/src/test/java`. Сборка компилирует их после
+Kotlin-тестов из `src/test/kotlin`, если те присутствуют.
 
 ## Этапы
 
@@ -135,8 +135,7 @@ JAR запустился на отдельном PostgreSQL 17.12. Flyway при
 В [#83](https://github.com/lsdoggy/pet-care-v2/issues/83) на Kotlin перенесены
 `pet`, `vet`, `task`, `food`, `shopping`, `notification`, `auth`, `user`
 и обработка JWT из пакета `security`. Java FlowTest запускаются через Maven
-на JDK 25. Точка входа, общая конфигурация Spring Security, обработчики ошибок
-и файловое хранилище остаются в Java до [#81](https://github.com/lsdoggy/pet-care-v2/issues/81).
+на JDK 25.
 
 - Входные DTO принимают отсутствующие поля и явный `null`. Ограничения
   Jakarta Validation с `@field:` проверяют обязательные поля, а сервисы
@@ -168,6 +167,15 @@ JAR запустился на отдельном PostgreSQL 17.12. Flyway при
 `NotificationPersistenceTest`, `WebPushFlowTest`, `AuthFlowTest`,
 `PasswordResetFlowTest` и `DeviceFlowTest` из итоговой сборки. Прошёл 61 тест
 без ошибок, падений и пропусков.
+
+## Завершение переноса
+
+В [#81](https://github.com/lsdoggy/pet-care-v2/issues/81) перенесены точка
+входа, конфигурация Spring Security, обработчики ошибок и файловое
+хранилище. Исполняемый JAR продолжает запускаться через
+`com.petcare.backend.BackendApplication`. Проверки доступа, CORS, структура
+ошибок API и защищённые URL файлов сохранены. Flyway использует прежние
+миграции, Hibernate запускается с `ddl-auto=validate`.
 
 ## Контракты для сохранения
 
