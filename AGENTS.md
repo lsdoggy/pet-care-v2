@@ -10,7 +10,7 @@ Pet Care — приложение для ухода за питомцами: п�
 
 | Каталог | Назначение |
 | --- | --- |
-| `services/backend` | Java 25, Spring Boot 4, Spring Security/JWT, Spring Data JPA, Flyway, Maven Wrapper |
+| `services/backend` | Java и Kotlin, JDK 25, Spring Boot 4, Spring Security/JWT, Spring Data JPA, Flyway, Maven Wrapper |
 | `apps/web` | React, TypeScript, Vite, React Router, CSS, Oxlint |
 | `apps/mobile` | React Native, Expo, TypeScript; запуск на Android, iOS и web |
 | `infra` | Docker Compose с PostgreSQL 17 |
@@ -39,7 +39,7 @@ Pet Care — приложение для ухода за питомцами: п�
 
 ## Backend и API
 
-- Java-код находится в `services/backend/src/main/java/com/petcare/backend`.
+- Backend-код находится в `services/backend/src/main/{java,kotlin}/com/petcare/backend`.
   Сохраняй группировку по предметным областям (`pet`, `task`, `vet`, `food`,
   `shopping`, `notification`, `device`, `user`).
 - Следуй существующему разделению: контроллеры принимают HTTP-запросы и DTO,
