@@ -3,8 +3,8 @@ import { useLanguage } from '../i18n/language'
 import { useMemo, useState } from 'react'
 import type { FormEvent } from 'react'
 import { api } from '../api/client'
-import type { PetDto, PetSpecies } from '../api/types'
-import { ENGLISH_SPECIES_LABELS, SPECIES_LABELS } from '../api/types'
+import type { PetDto, PetSex, PetSpecies } from '../api/types'
+import { ENGLISH_SPECIES_LABELS, PET_SEXES, PET_SEX_LABELS, SPECIES_LABELS } from '../api/types'
 import Modal from './Modal'
 import { petInitials } from '../lib/petFormat'
 import {
@@ -40,7 +40,7 @@ interface Props {
   onSaved: (pet: PetDto) => void
 }
 
-const EMPTY_VALUES: PetFormValues = { name: '', species: '', breed: '', birthDate: '', weightKg: '' }
+const EMPTY_VALUES: PetFormValues = { name: '', species: '', sex: 'UNKNOWN', breed: '', birthDate: '', weightKg: '' }
 
 export default function PetFormModal({ pet, token, onClose, onSaved }: Props) {
   const { language } = useLanguage()
@@ -50,6 +50,7 @@ export default function PetFormModal({ pet, token, onClose, onSaved }: Props) {
       ? {
           name: pet.name,
           species: pet.species,
+          sex: pet.sex ?? 'UNKNOWN',
           breed: pet.breed ?? '',
           birthDate: pet.birthDate ?? '',
           weightKg: pet.weightKg != null ? String(pet.weightKg).replace('.', ',') : '',
@@ -88,6 +89,7 @@ export default function PetFormModal({ pet, token, onClose, onSaved }: Props) {
         name: values.name.trim(),
         species: values.species as PetSpecies,
         birthDate: values.birthDate || null,
+        sex: values.sex,
         breed: values.breed.trim() || null,
         weightKg: parseWeightKg(values.weightKg),
       }
@@ -221,6 +223,22 @@ export default function PetFormModal({ pet, token, onClose, onSaved }: Props) {
         </div>
 
         {/* Дата рождения + вес */}
+        <div className="pc-field">
+          <label className="pc-field__label" htmlFor="pet-sex">
+            {language === 'ru' ? 'Пол' : 'Sex'}
+          </label>
+          <select
+            id="pet-sex"
+            className="pc-field__input"
+            value={values.sex}
+            onChange={(event) => setValue('sex', event.target.value as PetSex)}
+          >
+            {PET_SEXES.map((sex) => (
+              <option key={sex} value={sex}>{PET_SEX_LABELS[language][sex]}</option>
+            ))}
+          </select>
+        </div>
+
         <div className="pc-field-row">
           <div className="pc-field">
             <label className="pc-field__label" htmlFor="pet-birthdate">

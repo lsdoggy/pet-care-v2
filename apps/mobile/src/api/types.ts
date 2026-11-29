@@ -49,6 +49,14 @@ export interface AuthResponse {
   user: UserDto;
 }
 
+export type PetSex = 'UNKNOWN' | 'MALE' | 'FEMALE';
+
+export const PET_SEXES: readonly PetSex[] = ['UNKNOWN', 'MALE', 'FEMALE'];
+export const PET_SEX_LABELS = {
+  ru: { UNKNOWN: 'Не указан', MALE: 'Самец', FEMALE: 'Самка' },
+  en: { UNKNOWN: 'Not specified', MALE: 'Male', FEMALE: 'Female' },
+};
+
 /** Mirrors backend com.petcare.backend.pet.PetSpecies enum. */
 export type PetSpecies =
   | 'DOG'
@@ -102,6 +110,7 @@ export interface PetDto {
   species: PetSpecies;
   birthDate: string | null;
   photoUrl: string | null;
+  sex: PetSex;
   /** Design Sprint 3 (backend V10 migration): optional breed, ≤ 80 chars. */
   breed?: string | null;
   /** Design Sprint 3 (backend V10 migration): weight in kg, > 0, ≤ 200. */
@@ -114,6 +123,7 @@ export interface CreatePetRequest {
   name: string;
   species: PetSpecies;
   birthDate?: string | null;
+  sex?: PetSex;
   breed?: string | null;
   weightKg?: number | null;
 }

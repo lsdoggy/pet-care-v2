@@ -54,6 +54,7 @@ public class PetService {
         UserEntity user = resolveUser(email);
         validateBirthDate(request.birthDate());
         PetEntity pet = new PetEntity(user.getId(), request.name().trim(), request.species(), request.birthDate());
+        pet.setSex(request.sex() == null ? PetSex.UNKNOWN : request.sex());
         pet.setBreed(normalizeBreed(request.breed()));
         pet.setWeightKg(request.weightKg());
         return PetDto.from(petRepository.save(pet));
@@ -72,6 +73,10 @@ public class PetService {
             validateBirthDate(request.birthDate());
             pet.setBirthDate(request.birthDate());
         }
+        if (request.sex() != null) {
+            pet.setSex(request.sex());
+        }
+
         // PATCH semantics: null = keep current value; empty string = clear breed.
         if (request.breed() != null) {
             pet.setBreed(normalizeBreed(request.breed()));

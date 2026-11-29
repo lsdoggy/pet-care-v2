@@ -5,7 +5,7 @@ import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, View } fro
 import { Text } from '../components/Typography';
 import { api, ApiError } from '../api/client';
 import type { PetDto } from '../api/types';
-import { ENGLISH_SPECIES_LABELS, SPECIES_LABELS } from '../api/types';
+import { ENGLISH_SPECIES_LABELS, PET_SEX_LABELS, SPECIES_LABELS } from '../api/types';
 import { tokenStore } from '../auth/tokenStore';
 import { useNavigation } from '../navigation/AppStack';
 import {
@@ -115,6 +115,10 @@ export function PetDetailScreen({ petId }: Props) {
       <View style={styles.fieldRow}>
         <Text style={styles.fieldLabel}>{language === 'ru' ? (language === 'ru' ? 'Вид' : 'Species') : 'Species'}</Text>
         <Text style={styles.fieldValue}>{(language === 'ru' ? SPECIES_LABELS : ENGLISH_SPECIES_LABELS)[pet.species]}</Text>
+      </View>
+      <View style={styles.fieldRow}>
+        <Text style={styles.fieldLabel}>{language === 'ru' ? 'Пол' : 'Sex'}</Text>
+        <Text style={styles.fieldValue}>{PET_SEX_LABELS[language][pet.sex ?? 'UNKNOWN']}</Text>
       </View>
       <View style={styles.fieldRow}>
         <Text style={styles.fieldLabel}>{language === 'ru' ? (language === 'ru' ? 'Порода' : 'Breed') : 'Breed'}</Text>

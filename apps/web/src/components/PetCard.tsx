@@ -1,7 +1,7 @@
 import { usePetPhoto } from '../lib/usePetPhoto'
 import { useLanguage } from '../i18n/language'
 import type { PetDto, CareTaskDto, VetAppointmentDto } from '../api/types'
-import { ENGLISH_SPECIES_LABELS, SPECIES_LABELS } from '../api/types'
+import { ENGLISH_SPECIES_LABELS, PET_SEX_LABELS, SPECIES_LABELS } from '../api/types'
 import { formatPetAge, formatPetWeight, formatPetBreed, findNextPetAction, petInitials } from '../lib/petFormat'
 import { speciesGlyph } from './icons'
 
@@ -27,6 +27,7 @@ export default function PetCard({ pet, tasks, appointments, onOpen }: Props) {
 
   const facts: Array<{ label: string; value: string }> = [
     { label: (language === 'ru' ? 'Вид' : 'Species'), value: speciesLabels[pet.species] },
+    { label: language === 'ru' ? 'Пол' : 'Sex', value: PET_SEX_LABELS[language][pet.sex ?? 'UNKNOWN'] },
     { label: (language === 'ru' ? 'Порода' : 'Breed'), value: formatPetBreed(pet.breed) },
     { label: (language === 'ru' ? 'Возраст' : 'Age'), value: pet.birthDate ? formatPetAge(pet.birthDate, undefined, language) : '—' },
     { label: (language === 'ru' ? 'Вес' : 'Weight'), value: formatPetWeight(pet.weightKg, language) },

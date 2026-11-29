@@ -4,7 +4,7 @@ import { ActivityIndicator, FlatList, Pressable, StyleSheet, View } from 'react-
 import { Text } from '../components/Typography';
 import { api, ApiError } from '../api/client';
 import type { CareTaskDto, PetDto, UserDto } from '../api/types';
-import { SPECIES_LABELS, TASK_TYPE_LABELS } from '../api/types';
+import { PET_SEX_LABELS, SPECIES_LABELS, TASK_TYPE_LABELS } from '../api/types';
 import { tokenStore } from '../auth/tokenStore';
 import { useNavigation } from '../navigation/AppStack';
 import { ScreenHeader, headerActionStyles } from '../components/ScreenHeader';
@@ -93,6 +93,7 @@ export function PetsHomeScreen({ user, onLogout }: Props) {
           <Text style={styles.facts} numberOfLines={2}>
             {`${SPECIES_LABELS[item.species]} · ${formatPetAge(item.birthDate)} · ${formatPetWeight(item.weightKg)}`}
           </Text>
+          <Text style={styles.breed}>Пол: {PET_SEX_LABELS.ru[item.sex ?? 'UNKNOWN']}</Text>
           {formatPetBreed(item.breed) !== EMPTY_VALUE_PLACEHOLDER ? (
             <Text style={styles.breed} numberOfLines={1}>{item.breed}</Text>
           ) : null}
