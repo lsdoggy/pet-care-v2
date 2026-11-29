@@ -64,5 +64,5 @@ class DeviceService(
     private fun resolveUserId(email: String): Long =
         userRepository.findByEmailIgnoreCase(email.trim { it <= ' ' }.lowercase(Locale.getDefault()))
             .orElseThrow { AccessDeniedForResourceException("User not found") }
-            .id
+            .persistedId
 }
