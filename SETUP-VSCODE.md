@@ -15,9 +15,12 @@
 
 > Maven ставить не нужно — в `services/backend` есть обёртка `mvnw`, которая сама скачает нужную версию Maven.
 
-Backend пока использует Java. В терминале VS Code команда `./mvnw -version`
-из `services/backend` должна показывать JDK 25. Порядок проверок и статус перехода
-на Kotlin описаны в [плане миграции](docs/kotlin-migration.md).
+Backend использует Java и Kotlin. В терминале VS Code команда `./mvnw -version`
+из `services/backend` должна показывать JDK 25. Maven Wrapper загружает
+компилятор Kotlin по версии из `pom.xml`. Maven компилирует Kotlin перед Java
+для основных исходников и тестов. Каталоги Kotlin — `src/main/kotlin` и
+`src/test/kotlin`, каталоги Java — `src/main/java` и `src/test/java`.
+Порядок проверок описан в [плане миграции](docs/kotlin-migration.md).
 
 ## 2. Открытие проекта
 
@@ -30,6 +33,7 @@ code pet-care-v2
 
 При первом открытии VS Code предложит установить рекомендованные расширения (панель справа внизу) — соглашайтесь:
 - **Extension Pack for Java** (redhat/java) — поддержка Spring Boot и Maven;
+- **Kotlin by JetBrains** — подсветка и навигация по файлам Kotlin. После установки откройте любой файл `.kt`, чтобы активировать расширение. [Документация Kotlin](https://kotlinlang.org/docs/kotlin-lsp.html)
 - **ESLint**, **Prettier** — линтинг и форматирование TS;
 - **Docker** — работа с контейнерами.
 
@@ -38,6 +42,8 @@ code pet-care-v2
 В VS Code откройте три терминала: `Terminal → New Terminal`, затем разделите панель (иконка «разделить») или используйте вкладку `Ports`. Каждый сервис запускается в **своём** терминале, потому что команды работают постоянно (dev-серверы).
 
 ### 3.1. Backend (порт 8080)
+
+Перед запуском backend поднимите PostgreSQL по шагу 3.4.
 
 Терминал 1:
 ```bash
@@ -98,15 +104,19 @@ npx expo start
 npx expo start --web
 ```
 
-### 3.4. PostgreSQL (Docker) — по желанию
+### 3.4. PostgreSQL (Docker)
 
-В Sprint 0 backend **не подключается** к базе. Если нужен запущенный PG 17:
+Из корня репозитория запустите локальный PostgreSQL 17. При старте backend
+Flyway применит миграции, а Hibernate проверит схему.
 ```bash
 cd infra
 docker compose up -d
 docker compose ps            # статус healthy
 docker compose down          # остановка
 ```
+
+Для другого локального экземпляра задайте `DB_URL`, `DB_USER` и
+`DB_PASSWORD` в терминале запуска backend. `DB_URL` принимает JDBC-адрес.
 
 ## 4. Запуск через Task Pipelines (опционально)
 

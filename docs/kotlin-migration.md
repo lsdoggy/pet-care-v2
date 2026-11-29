@@ -1,9 +1,10 @@
 # Переход backend Pet Care на Kotlin
 
-Backend использует Java, JDK 25, Spring Boot 4.0.9 и Maven Wrapper. Миграция
-сохраняет контракт `/api/v1` и схему PostgreSQL. Основные исходники находятся
-в `services/backend/src/main/java`, интеграционные тесты — в
-`services/backend/src/test/java`.
+Backend использует Java и Kotlin, JDK 25, Spring Boot 4.0.9 и Maven Wrapper
+3.10.0. Миграция сохраняет контракт `/api/v1` и схему PostgreSQL.
+Исходники находятся в `services/backend/src/main/java` и
+`services/backend/src/main/kotlin`, интеграционные тесты — в
+`services/backend/src/test/java`. Сборка также поддерживает `src/test/kotlin`.
 
 ## Этапы
 
@@ -45,8 +46,50 @@ Set-Location services/backend
 
 `*FlowTest` используют Spring Boot, MockMvc и H2 в режиме совместимости
 с PostgreSQL. Flyway применяет общие миграции и вариант для H2, Hibernate
-валидирует схему. Проверка JAR, PostgreSQL и клиентских сценариев входит
+валидирует схему. Полная проверка PostgreSQL и клиентских сценариев входит
 в итоговую приёмку [#78](https://github.com/lsdoggy/pet-care-v2/issues/78).
+
+## Смешанная сборка
+
+В effective POM Spring Boot 4.0.9 управлял Kotlin 2.2.21. В проекте
+зафиксирован Kotlin 2.3.21, поскольку поддержка JVM target 25 появилась
+в ветке 2.3. Версия Maven-плагина, стандартной библиотеки, рефлексии
+и плагина `kotlin-spring` согласована через `kotlin.version`.
+См. [документацию Kotlin о поддержке Java 25](https://kotlinlang.org/docs/whatsnew23.html#kotlin-jvm-support-for-java-25).
+
+В фазах `compile` и `test-compile` сначала работает компилятор Kotlin,
+которому доступны исходники обоих языков. Затем `javac` компилирует Java
+с доступом к скомпилированным классам Kotlin. Общая цель компиляции — JVM 25.
+`HealthController` перенесён на Kotlin, существующий Java-тест проверяет
+код `200`, тип `application/json` и ответ `{"status":"ok"}`.
+
+Из `services/backend` на Linux или macOS выполните:
+
+```bash
+./mvnw -B help:effective-pom
+./mvnw -B clean test
+./mvnw -B package
+java -jar target/backend-0.0.1-SNAPSHOT.jar
+```
+
+Для запуска JAR нужен PostgreSQL. Настройки подключения описаны в
+[инструкции по локальному запуску](../SETUP-VSCODE.md#34-postgresql-docker).
+После старта проверьте `curl --fail http://localhost:8080/api/v1/health`.
+
+Локальный прогон на JDK 25.0.5.0.3 и Maven 3.10.0 выполнил 78 тестов
+командой `./mvnw -B clean test`. Ошибок, падений и пропусков — 0.
+`javap` подтвердил версию байткода 69 (Java 25) у Kotlin-контроллера
+и Java-точки входа. Отдельная проверка во временной копии подтвердила,
+что тестовые исходники Java и Kotlin могут ссылаться друг на друга.
+
+`./mvnw -B package` повторно выполнил все 78 тестов и собрал исполняемый JAR.
+JAR запустился на отдельном PostgreSQL 17.12. Flyway применил 22 миграции
+до версии V23, `GET /api/v1/health` вернул `200 OK`,
+`application/json` и `{"status":"ok"}`.
+
+В GitHub Actions проверка `Tests / backend` выполнила
+`./mvnw --batch-mode clean test` на Temurin 25. Прошли все 78 тестов.
+Проверки web и mobile также прошли. [Прогон PR #84](https://github.com/lsdoggy/pet-care-v2/actions/runs/46300979983)
 
 ## Контракты для сохранения
 
