@@ -24,8 +24,8 @@ cd infra && docker compose up -d
 
 ## Переход backend на Kotlin
 
-Backend пока написан на Java. На первом этапе зафиксированы проверяемые
-контракты API. Для полного прогона на JDK 25 выполните
+Backend собирает исходники Java и Kotlin. На Kotlin перенесён
+`HealthController`. Для полного прогона на JDK 25 выполните
 `cd services/backend && ./mvnw -B clean test`. Этапы и результаты проверок
 описаны в [плане миграции](docs/kotlin-migration.md).
 
