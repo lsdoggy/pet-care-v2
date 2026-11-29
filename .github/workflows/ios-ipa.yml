@@ -69,7 +69,7 @@ jobs:
           test "$("$plist" -c 'Print :CFBundleIdentifier' "$app/Info.plist")" = com.lsdoggy.petcare.ci
           test "$("$plist" -c 'Print :CFBundleSupportedPlatforms:0' "$app/Info.plist")" = iPhoneOS
           executable="$("$plist" -c 'Print :CFBundleExecutable' "$app/Info.plist")"
-          xcrun lipo -verify_arch arm64 "$app/$executable"
+          xcrun lipo "$app/$executable" -verify_arch arm64
           test -s "$app/main.jsbundle"
 
           # Sign embedded code before sealing the app for Test Lab re-signing.
