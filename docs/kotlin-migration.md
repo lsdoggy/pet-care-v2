@@ -130,6 +130,45 @@ JAR запустился на отдельном PostgreSQL 17.12. Flyway при
 ещё 16 тестов на выделенной базе PostgreSQL 17.12 с тем же режимом
 валидации схемы. Ошибок, падений и пропусков — 0.
 
+## Предметные области
+
+В [#83](https://github.com/lsdoggy/pet-care-v2/issues/83) на Kotlin перенесены
+`pet`, `vet`, `task`, `food`, `shopping`, `notification`, `auth`, `user`
+и обработка JWT из пакета `security`. Java FlowTest запускаются через Maven
+на JDK 25. Точка входа, общая конфигурация Spring Security, обработчики ошибок
+и файловое хранилище остаются в Java до [#81](https://github.com/lsdoggy/pet-care-v2/issues/81).
+
+- Входные DTO принимают отсутствующие поля и явный `null`. Ограничения
+  Jakarta Validation с `@field:` проверяют обязательные поля, а сервисы
+  применяют правила PATCH отдельно для каждого ресурса.
+- Kotlin DTO с `@JvmRecord` сохраняют имена полей и Java-аксессоры записей.
+  Ветзаписи используют Jackson 2 для метаданных вложений и Jackson 3 для
+  сохранённых ответов идемпотентных запросов. Регрессионный тест сравнивает
+  хеш нового DTO с хешем того же запроса в формате Java record.
+- JPA использует прежние имена таблиц и столбцов, связи, конвертеры перечислений
+  и Hibernate `ddl-auto=validate`. Даты рождения и ветеринарных записей
+  используют `LocalDate`, сроки задач и время приёмов используют `Instant`.
+- Тесты Web Push и Expo подставляют транспорт или мок HTTP-клиента. Тесты
+  восстановления аккаунта и пароля подставляют отправитель почты. В тестовом
+  профиле отправители Expo и FCM отключены.
+
+Локальные прогоны `./mvnw -B clean test` на Linux, JDK 25.0.5.0.3, с H2
+в режиме PostgreSQL:
+
+| Порция | Тестов | Ошибки, падения, пропуски |
+| --- | ---: | --- |
+| `pet`, `vet` | 81 | 0 |
+| `task`, `food`, `shopping` | 81 | 0 |
+| `notification` | 82 | 0 |
+| `auth`, `user`, JWT и итоговый diff | 82 | 0 |
+
+На отдельном PostgreSQL 17.12 Flyway применил 22 миграции до V23, а Hibernate
+провалидировал схему. Через `./mvnw -o -B -Dtest=… surefire:test` повторно
+запущены `PetFlowTest`, `VetFlowTest`, `CareTaskFlowTest`, `FoodShoppingFlowTest`,
+`NotificationPersistenceTest`, `WebPushFlowTest`, `AuthFlowTest`,
+`PasswordResetFlowTest` и `DeviceFlowTest` из итоговой сборки. Прошёл 61 тест
+без ошибок, падений и пропусков.
+
 ## Контракты для сохранения
 
 | Область | Проверяемое поведение | Тесты |
