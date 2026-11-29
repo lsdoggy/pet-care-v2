@@ -15,6 +15,10 @@
 
 > Maven ставить не нужно — в `services/backend` есть обёртка `mvnw`, которая сама скачает нужную версию Maven.
 
+Backend пока использует Java. В терминале VS Code команда `./mvnw -version`
+из `services/backend` должна показывать JDK 25. Порядок проверок и статус перехода
+на Kotlin описаны в [плане миграции](docs/kotlin-migration.md).
+
 ## 2. Открытие проекта
 
 ```bash

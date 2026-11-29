@@ -155,6 +155,12 @@ class CareTaskFlowTest {
         org.junit.jupiter.api.Assertions.assertEquals("MONTHLY:1", next.get("recurrenceRule").asText());
         org.junit.jupiter.api.Assertions.assertEquals("Rabies vaccine", next.get("title").asText());
 
+        mockMvc.perform(post("/api/v1/tasks/" + id + "/complete")
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(id))
+                .andExpect(jsonPath("$.status").value("DONE"));
+
         // Original task is DONE and both exist in full list; upcoming contains only the new one.
         mockMvc.perform(get("/api/v1/tasks/" + id).header("Authorization", "Bearer " + token))
                 .andExpect(status().isOk())
@@ -167,6 +173,7 @@ class CareTaskFlowTest {
         mockMvc.perform(get("/api/v1/tasks/upcoming").header("Authorization", "Bearer " + token))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].id").value(next.get("id").asLong()))
                 .andExpect(jsonPath("$[0].status").value("PENDING"));
     }
 

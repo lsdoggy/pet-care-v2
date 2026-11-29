@@ -22,6 +22,13 @@ cd apps/mobile && npm install && npx expo start
 cd infra && docker compose up -d
 ```
 
+## Переход backend на Kotlin
+
+Backend пока написан на Java. На первом этапе зафиксированы проверяемые
+контракты API. Для полного прогона на JDK 25 выполните
+`cd services/backend && ./mvnw -B clean test`. Этапы и результаты проверок
+описаны в [плане миграции](docs/kotlin-migration.md).
+
 ## Язык приложения
 
 На сайте язык выбирается переключателем и сохраняется в браузере. Мобильное
