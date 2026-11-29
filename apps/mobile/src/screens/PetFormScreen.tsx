@@ -5,7 +5,7 @@ import { Text, TextInput } from '../components/Typography';
 import * as ImagePicker from 'expo-image-picker';
 import { api, ApiError } from '../api/client';
 import type { PetSpecies } from '../api/types';
-import { PET_SPECIES, SPECIES_LABELS } from '../api/types';
+import { PET_SEXES, PET_SEX_LABELS, PET_SPECIES, SPECIES_LABELS } from '../api/types';
 import { tokenStore } from '../auth/tokenStore';
 import { useNavigation } from '../navigation/AppStack';
 import {
@@ -31,7 +31,7 @@ interface Props {
  * Валидация — единая функция validatePetForm (имя*, вид*, дата не в будущем, вес > 0),
  * тексты ошибок на русском. Бизнес-логика API не меняется (POST/PATCH /pets/{id}).
  */
-const EMPTY_FORM: PetFormValues = { name: '', species: '', breed: '', birthDate: '', weightKg: '' };
+const EMPTY_FORM: PetFormValues = { name: '', species: '', sex: 'UNKNOWN', breed: '', birthDate: '', weightKg: '' };
 
 export function PetFormScreen({ petId }: Props) {
   const navigation = useNavigation();
@@ -58,6 +58,7 @@ export function PetFormScreen({ petId }: Props) {
         setValues({
           name: pet.name,
           species: pet.species,
+          sex: pet.sex ?? 'UNKNOWN',
           breed: pet.breed ?? '',
           birthDate: pet.birthDate ?? '',
           weightKg: pet.weightKg != null ? String(pet.weightKg).replace('.', ',') : '',
@@ -114,6 +115,7 @@ export function PetFormScreen({ petId }: Props) {
         name: values.name.trim(),
         species: values.species as PetSpecies,
         birthDate: values.birthDate || null,
+        sex: values.sex,
         breed: values.breed.trim() || null,
         weightKg: parseWeightKg(values.weightKg),
       };
@@ -214,6 +216,23 @@ export function PetFormScreen({ petId }: Props) {
           ))}
         </View>
         {shownError('species') ? <Text style={styles.error}>{shownError('species')}</Text> : null}
+
+        <Text style={styles.label}>Пол</Text>
+        <View style={styles.chips}>
+          {PET_SEXES.map((sex) => (
+            <Pressable
+              key={sex}
+              onPress={() => setField('sex', sex)}
+              style={[styles.chip, values.sex === sex && styles.chipActive]}
+              accessibilityRole="button"
+              accessibilityState={{ selected: values.sex === sex }}
+            >
+              <Text style={[styles.chipText, values.sex === sex && styles.chipTextActive]}>
+                {PET_SEX_LABELS.ru[sex]}
+              </Text>
+            </Pressable>
+          ))}
+        </View>
 
         <Text style={styles.label}>Порода</Text>
         <TextInput

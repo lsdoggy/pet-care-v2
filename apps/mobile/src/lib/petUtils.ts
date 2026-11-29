@@ -16,7 +16,7 @@ import type { Language } from '../i18n/language';
  * Тексты ошибок — на русском (требование дизайн-спринта).
  */
 
-import type { PetDto, PetSpecies } from '../api/types';
+import type { PetDto, PetSex, PetSpecies } from '../api/types';
 
 export type PetFieldName = 'name' | 'species' | 'breed' | 'birthDate' | 'weightKg';
 
@@ -26,6 +26,7 @@ export interface PetFormValues {
   name: string;
   /** '' означает «не выбрано». */
   species: PetSpecies | '';
+  sex: PetSex;
   breed: string;
   /** ISO yyyy-mm-dd или ''. */
   birthDate: string;

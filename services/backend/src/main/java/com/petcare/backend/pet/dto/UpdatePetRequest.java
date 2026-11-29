@@ -3,6 +3,7 @@ package com.petcare.backend.pet.dto;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 
+import com.petcare.backend.pet.PetSex;
 import com.petcare.backend.pet.PetSpecies;
 
 import jakarta.validation.constraints.DecimalMax;
@@ -18,6 +19,7 @@ public record UpdatePetRequest(
         String name,
 
         PetSpecies species,
+        PetSex sex,
 
         LocalDate birthDate,
 

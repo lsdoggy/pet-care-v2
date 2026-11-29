@@ -66,8 +66,9 @@ isPetFormValid(errors): boolean
 
 ## 6. API-контракт (для Этапа 3B, обратная совместимость)
 
-*   `POST /api/v1/pets` body: `{ name*, species*, birthDate?, breed?, weightKg? }`
+*   `POST /api/v1/pets` body: `{ name*, species*, sex?, birthDate?, breed?, weightKg? }`
 *   `PATCH /api/v1/pets/{id}` body: все поля опциональны, `null` = «оставить как есть» (PATCH-семантика сохранена).
+*   Пол питомца передаётся в поле `sex` со значениями `MALE`, `FEMALE` или `UNKNOWN`. Для существующих профилей и при создании без пола используется `UNKNOWN`. Чтобы убрать указанное значение, передайте `"sex": "UNKNOWN"` в PATCH.
 *   Ответ `PetDto`: добавлены `breed: string | null`, `weightKg: number | null`.
 *   Серверные ошибки 400 (FutureBirthDate, Bean Validation) маппятся в русские сообщения на клиенте (маппинг по образцу Sprint 1).
 
