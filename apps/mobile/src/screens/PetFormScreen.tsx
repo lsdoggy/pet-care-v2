@@ -95,7 +95,7 @@ export function PetFormScreen({ petId }: Props) {
 
   /** live-ошибки показываем только после первой попытки отправки. */
   const liveErrors: PetFieldErrors = useMemo(() => validatePetForm(values), [values]);
-  const shownError = (field: keyof PetFormValues): string | undefined =>
+  const shownError = (field: keyof PetFieldErrors): string | undefined =>
     fieldErrors[field] ?? (touched ? liveErrors[field] : undefined);
 
   const submit = async () => {
@@ -183,7 +183,7 @@ export function PetFormScreen({ petId }: Props) {
             />
           )}
         </Pressable>
-        {shownError('photo' as keyof PetFormValues) || fieldErrors.photo ? (
+        {fieldErrors.photo ? (
           <Text style={styles.error}>{fieldErrors.photo}</Text>
         ) : null}
 
@@ -206,7 +206,7 @@ export function PetFormScreen({ petId }: Props) {
               key={s}
               onPress={() => setField('species', s)}
               style={[styles.chip, values.species === s && styles.chipActive]}
-              accessibilityRole="radiobutton"
+              accessibilityRole="radio"
               accessibilityState={{ selected: values.species === s }}
             >
               <Text style={[styles.chipText, values.species === s && styles.chipTextActive]}>

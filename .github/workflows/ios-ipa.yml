@@ -1,0 +1,97 @@
+name: iOS IPA
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - '.github/workflows/ios-ipa.yml'
+      - 'apps/mobile/app.config.js'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-ipa-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ipa:
+    runs-on: macos-26
+    timeout-minutes: 40
+    defaults:
+      run:
+        shell: bash
+        working-directory: apps/mobile
+    env:
+      PETCARE_IOS_CI: 'true'
+      EXPO_PUBLIC_API_URL: https://petcare-ci.invalid
+      EXPO_NO_DOTENV: '1'
+      EXPO_NO_TELEMETRY: '1'
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '26'
+          cache: npm
+          cache-dependency-path: apps/mobile/package-lock.json
+
+      - name: Install dependencies and check the mobile app
+        run: |
+          npm ci
+          npm run typecheck
+          npm test
+
+      - name: Generate the iOS project
+        run: |
+          xcodebuild -version
+          npx --no-install expo prebuild --platform ios --no-install
+          cd ios
+          pod install
+
+      - name: Build Release for iPhone
+        run: |
+          xcodebuild -workspace ios/PetCareCI.xcworkspace -scheme PetCareCI \
+            -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' \
+            -derivedDataPath "$RUNNER_TEMP/petcare-ios-build" \
+            CODE_SIGNING_ALLOWED=NO build
+
+      - name: Verify and package the IPA
+        run: |
+          output="$RUNNER_TEMP/petcare-ios"
+          mkdir -p "$output/Payload"
+          app="$output/Payload/PetCareCI.app"
+          ditto "$RUNNER_TEMP/petcare-ios-build/Build/Products/Release-iphoneos/PetCareCI.app" "$app"
+
+          plist=/usr/libexec/PlistBuddy
+          test "$("$plist" -c 'Print :CFBundleIdentifier' "$app/Info.plist")" = com.lsdoggy.petcare.ci
+          test "$("$plist" -c 'Print :CFBundleSupportedPlatforms:0' "$app/Info.plist")" = iPhoneOS
+          executable="$("$plist" -c 'Print :CFBundleExecutable' "$app/Info.plist")"
+          xcrun lipo "$app/$executable" -verify_arch arm64
+          test -s "$app/main.jsbundle"
+
+          # Sign embedded code before sealing the app for Test Lab re-signing.
+          find "$app" -depth \( -name '*.framework' -o -name '*.dylib' -o -name '*.appex' \) \
+            -print0 | while IFS= read -r -d '' code; do
+              codesign --force --sign - "$code"
+            done
+          codesign --force --sign - "$app"
+          codesign --verify --deep --strict "$app"
+
+          cd "$output"
+          ditto -c -k --keepParent Payload pet-care-ci.ipa
+          unzip -tq pet-care-ci.ipa 'Payload/PetCareCI.app/Info.plist' 'Payload/PetCareCI.app/main.jsbundle'
+          shasum -a 256 pet-care-ci.ipa > SHA256SUMS
+
+      - name: Upload IPA
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: pet-care-ios-ipa
+          path: |
+            ${{ runner.temp }}/petcare-ios/pet-care-ci.ipa
+            ${{ runner.temp }}/petcare-ios/SHA256SUMS
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
