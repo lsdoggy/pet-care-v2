@@ -1,10 +1,10 @@
 # Переход backend Pet Care на Kotlin
 
-Backend использует Java и Kotlin, JDK 25, Spring Boot 4.0.9 и Maven Wrapper
-3.10.0. Миграция сохраняет контракт `/api/v1` и схему PostgreSQL.
-Исходники находятся в `services/backend/src/main/java` и
-`services/backend/src/main/kotlin`, интеграционные тесты — в
-`services/backend/src/test/java`. Сборка также поддерживает `src/test/kotlin`.
+Код приложения находится в `services/backend/src/main/kotlin`. Проект
+использует Kotlin 2.3.21, JDK 25, Spring Boot 4.0.9 и Maven Wrapper 3.10.0.
+Контракт `/api/v1` и схема PostgreSQL сохранены. Интеграционные тесты
+находятся в `services/backend/src/test/java`. Сборка компилирует их после
+Kotlin-тестов из `src/test/kotlin`, если те присутствуют.
 
 ## Этапы
 
@@ -135,8 +135,7 @@ JAR запустился на отдельном PostgreSQL 17.12. Flyway при
 В [#83](https://github.com/lsdoggy/pet-care-v2/issues/83) на Kotlin перенесены
 `pet`, `vet`, `task`, `food`, `shopping`, `notification`, `auth`, `user`
 и обработка JWT из пакета `security`. Java FlowTest запускаются через Maven
-на JDK 25. Точка входа, общая конфигурация Spring Security, обработчики ошибок
-и файловое хранилище остаются в Java до [#81](https://github.com/lsdoggy/pet-care-v2/issues/81).
+на JDK 25.
 
 - Входные DTO принимают отсутствующие поля и явный `null`. Ограничения
   Jakarta Validation с `@field:` проверяют обязательные поля, а сервисы
@@ -168,6 +167,39 @@ JAR запустился на отдельном PostgreSQL 17.12. Flyway при
 `NotificationPersistenceTest`, `WebPushFlowTest`, `AuthFlowTest`,
 `PasswordResetFlowTest` и `DeviceFlowTest` из итоговой сборки. Прошёл 61 тест
 без ошибок, падений и пропусков.
+
+## Завершение переноса
+
+В [#81](https://github.com/lsdoggy/pet-care-v2/issues/81) перенесены точка
+входа, конфигурация Spring Security, обработчики ошибок и файловое
+хранилище. Исполняемый JAR продолжает запускаться через
+`com.petcare.backend.BackendApplication`. Проверки доступа, CORS, структура
+ошибок API и защищённые URL файлов сохранены. Flyway использует прежние
+миграции, Hibernate запускается с `ddl-auto=validate`.
+
+На Linux с JDK 25.0.5.0.3 команды `./mvnw -B clean test` и
+`./mvnw -B package` выполнили по 82 теста на H2 без ошибок и пропусков.
+В манифесте JAR проверен `Start-Class: com.petcare.backend.BackendApplication`.
+На отдельном PostgreSQL 17.12 Flyway применил 22 миграции до V23.
+JAR прошёл проверку схемы Hibernate и вернул `200 OK` с
+`{"status":"ok"}` на `GET /api/v1/health`. Дополнительно проверены ответ
+`401` для запроса без JWT, JSON ошибки при неверном пароле и CORS для Expo.
+Точка останова в Kotlin-контроллере сработала через `jdb` и JDWP.
+На второй базе PostgreSQL с `ddl-auto=validate` прошёл 61 интеграционный
+тест из тех же девяти наборов, что и на этапе [#83](https://github.com/lsdoggy/pet-care-v2/issues/83).
+
+На Node.js 26 web прошёл сборку и линтер с предупреждениями, повторный
+прогон Vitest выполнил все 32 теста. При первом прогоне один тест навигации
+после сброса пароля не прошёл. В mobile прошли 53 теста Vitest, проверка
+типов и экспорт JS-бандлов Expo для Android и iOS. В Chrome проверены
+вход, главная страница и создание питомца через web и Expo web. Каждый
+клиент отобразил питомца, созданного другим, из общей базы PostgreSQL.
+Запуск на Android и iOS и подключение отладчика через интерфейс VS Code
+остаются за границами этого прогона.
+
+GitHub Actions выполнил задачи backend, web и mobile для
+[PR #88](https://github.com/lsdoggy/pet-care-v2/pull/88).
+[Прогон с изменениями кода](https://github.com/lsdoggy/pet-care-v2/actions/runs/46305937470).
 
 ## Контракты для сохранения
 

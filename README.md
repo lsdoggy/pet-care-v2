@@ -22,12 +22,22 @@ cd apps/mobile && npm install && npx expo start
 cd infra && docker compose up -d
 ```
 
-## Переход backend на Kotlin
+## Сборка backend
 
-Backend собирает исходники Java и Kotlin. На Kotlin перенесены
-`HealthController` и модуль `device`. Для полного прогона на JDK 25 выполните
-`cd services/backend && ./mvnw -B clean test`. Этапы и результаты проверок
-описаны в [плане миграции](docs/kotlin-migration.md).
+Код backend находится в `services/backend/src/main/kotlin`. Интеграционные
+тесты остаются в `services/backend/src/test/java`. Maven Wrapper собирает
+проект на JDK 25. Из корня репозитория выполните:
+
+```bash
+cd services/backend
+./mvnw -B clean test
+./mvnw -B package
+java -jar target/backend-0.0.1-SNAPSHOT.jar
+```
+
+Перед запуском JAR поднимите PostgreSQL 17. Приложение применит миграции
+Flyway и проверит схему Hibernate. [Настройка запуска и отладки](SETUP-VSCODE.md#31-backend-порт-8080) ·
+[Результаты миграции](docs/kotlin-migration.md).
 
 ## Язык приложения
 

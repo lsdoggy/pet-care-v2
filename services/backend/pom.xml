@@ -145,16 +145,15 @@
 					</compilerPlugins>
 				</configuration>
 				<executions>
-					<!-- Extend the compile and test-compile executions managed by Spring Boot. -->
 					<execution>
 						<id>compile</id>
 						<configuration>
 							<sourceDirs>
 								<sourceDir>${project.basedir}/src/main/kotlin</sourceDir>
-								<sourceDir>${project.basedir}/src/main/java</sourceDir>
 							</sourceDirs>
 						</configuration>
 					</execution>
+					<!-- Include Java sources for symbol resolution during Kotlin test compilation. -->
 					<execution>
 						<id>test-compile</id>
 						<configuration>
@@ -177,7 +176,7 @@
 				<groupId>org.apache.maven.plugins</groupId>
 				<artifactId>maven-compiler-plugin</artifactId>
 				<executions>
-					<!-- Use POM order so javac can see the Kotlin classes in both phases. -->
+					<!-- Compile Kotlin production sources and run javac after Kotlin in test-compile. -->
 					<execution>
 						<id>default-compile</id>
 						<phase>none</phase>
@@ -185,13 +184,6 @@
 					<execution>
 						<id>default-testCompile</id>
 						<phase>none</phase>
-					</execution>
-					<execution>
-						<id>java-compile</id>
-						<phase>compile</phase>
-						<goals>
-							<goal>compile</goal>
-						</goals>
 					</execution>
 					<execution>
 						<id>java-test-compile</id>

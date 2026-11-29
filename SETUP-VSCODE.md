@@ -1,6 +1,6 @@
 # Локальный запуск Pet Care Platform через VS Code
 
-Инструкция для Sprint 0: backend (Spring Boot) + web (React/Vite) + mobile (Expo).
+Локальная настройка backend на Kotlin и Spring Boot, web на React и Vite, mobile на Expo.
 
 ## 1. Требования к окружению
 
@@ -15,12 +15,11 @@
 
 > Maven ставить не нужно — в `services/backend` есть обёртка `mvnw`, которая сама скачает нужную версию Maven.
 
-Backend использует Java и Kotlin. В терминале VS Code команда `./mvnw -version`
-из `services/backend` должна показывать JDK 25. Maven Wrapper загружает
-компилятор Kotlin по версии из `pom.xml`. Maven компилирует Kotlin перед Java
-для основных исходников и тестов. Каталоги Kotlin — `src/main/kotlin` и
-`src/test/kotlin`, каталоги Java — `src/main/java` и `src/test/java`.
-Порядок проверок описан в [плане миграции](docs/kotlin-migration.md).
+Выполните `./mvnw -version` из `services/backend` и проверьте, что Wrapper
+использует JDK 25. Maven сам загружает компилятор Kotlin по версии из
+`pom.xml`. Код приложения находится в `src/main/kotlin`, существующие тесты
+в `src/test/java`. При наличии Kotlin-тестов Maven компилирует `src/test/kotlin`
+перед Java-тестами.
 
 ## 2. Открытие проекта
 
@@ -31,11 +30,9 @@ code pet-care-v2
 
 Открывайте **корень монорепо** (не отдельную папку) — тогда VS Code увидит все три приложения сразу.
 
-При первом открытии VS Code предложит установить рекомендованные расширения (панель справа внизу) — соглашайтесь:
-- **Extension Pack for Java** (redhat/java) — поддержка Spring Boot и Maven;
+Для backend установите расширения:
+- **Extension Pack for Java** — поддержка Maven, Java-тестов и подключения отладчика к JVM;
 - **Kotlin by JetBrains** — подсветка и навигация по файлам Kotlin. После установки откройте любой файл `.kt`, чтобы активировать расширение. [Документация Kotlin](https://kotlinlang.org/docs/kotlin-lsp.html)
-- **ESLint**, **Prettier** — линтинг и форматирование TS;
-- **Docker** — работа с контейнерами.
 
 ## 3. Настройка терминалов (сплит-экраны)
 
@@ -50,7 +47,7 @@ code pet-care-v2
 cd services/backend
 ./mvnw spring-boot:run        # Windows: mvnw.cmd spring-boot:run
 ```
-Признак готовности: лог `Started BackendApplication in ... seconds`.
+Признак готовности: лог `Started BackendApplication.Companion in ... seconds`.
 
 Проверка (в любом другом терминале или браузере):
 ```bash
@@ -60,6 +57,39 @@ curl http://localhost:8080/api/v1/health
 
 Остановка: `Ctrl+C` в этом терминале.
 
+#### Запуск JAR и подключение отладчика
+
+Из `services/backend` соберите JAR командой `./mvnw -B package`. Для запуска
+с локальным портом отладки выполните:
+
+```bash
+java -agentlib:jdwp=transport=dt_socket,server=y,suspend=n,address=127.0.0.1:5005 -jar target/backend-0.0.1-SNAPSHOT.jar
+```
+
+В VS Code добавьте следующую конфигурацию в `.vscode/launch.json`.
+
+```json
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "type": "java",
+      "name": "Attach to Pet Care backend",
+      "request": "attach",
+      "hostName": "127.0.0.1",
+      "port": 5005
+    }
+  ]
+}
+```
+
+Выберите **Attach to Pet Care backend** в **Run and Debug**. Для отладки
+старта замените `suspend=n` на `suspend=y`. Если расширение не привязывает
+точку останова в файле Kotlin, используйте командный отладчик JDK
+`jdb -attach 5005`. Например, поставьте точку останова командой
+`stop in com.petcare.backend.HealthController.health` и вызовите
+`GET /api/v1/health`.
+
 ### 3.2. Web (порт 5173)
 
 Терминал 2:
@@ -68,9 +98,11 @@ cd apps/web
 npm install
 npm run dev
 ```
-Откройте http://localhost:5173 — на странице должен появиться индикатор **OK** (запрос `/api/v1/health` идёт через Vite-proxy на backend, CORS не мешает).
-
-Если видите **Error** — убедитесь, что backend запущен (шаг 3.1).
+Откройте http://localhost:5173. На экране входа используйте существующий
+аккаунт из локальной базы. Для новой базы создайте тестовый аккаунт по
+[инструкции по приглашениям](README.md#приглашения-на-альфу). После входа
+откроется главная страница с питомцами. Проверить прокси Vite можно командой
+`curl --fail http://localhost:5173/api/v1/health`.
 
 ### 3.3. Mobile (Expo)
 
@@ -118,25 +150,18 @@ docker compose down          # остановка
 Для другого локального экземпляра задайте `DB_URL`, `DB_USER` и
 `DB_PASSWORD` в терминале запуска backend. `DB_URL` принимает JDBC-адрес.
 
-## 4. Запуск через Task Pipelines (опционально)
-
-В `.vscode/tasks.json` уже описаны задачи: `Terminal → Run Task...` → выберите нужную:
-- `install all deps` — установка npm-зависимостей для web и mobile;
-- `run all (backend + web)` — одновременный запуск Spring Boot и Vite в отдельных терминалах;
-- `mobile: expo start` — запуск Expo.
-
-## 5. Частые проблемы
+## 4. Частые проблемы
 
 | Симптом                                   | Причина / решение                                                        |
 |------------------------------------------|---------------------------------------------------------------------------|
-| Страница web показывает **Error**        | Backend не запущен → проверьте шаг 3.1 и `curl http://localhost:8080/api/v1/health` |
+| Web или mobile сообщает об ошибке сети  | Проверьте запуск backend по шагу 3.1 |
 | Порт 8080 занят                          | `lsof -i :8080` (macOS/Linux) / `netstat -ano \| findstr 8080` (Windows), освободите порт |
 | Телефон показывает ошибку сети           | Не заменён IP в `.env`, либо телефон и ПК в разных сетях / блокирует firewall |
 | Expo не применяет новый `.env`           | Перезапуск с `npx expo start --clear`                                     |
 | VS Code не видит Spring Boot             | Установите Extension Pack for Java и выполните `Java: Clean Java Language Server Workspace` |
 
-## 6. Итоговый чек-лист Sprint 0
+## 5. Проверка запуска
 
 - [ ] `curl http://localhost:8080/api/v1/health` → `{"status":"ok"}`
-- [ ] http://localhost:5173 → индикатор **OK**
-- [ ] Expo-экран на телефоне/эмуляторе → **OK**
+- [ ] В web открывается главная страница после входа с локальной учётной записью
+- [ ] В Expo открывается список питомцев после входа с локальной учётной записью

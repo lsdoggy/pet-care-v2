@@ -88,7 +88,7 @@
 
 ## Implementation references
 
-- [PetController](../../../services/backend/src/main/java/com/petcare/backend/pet/PetController.java), [PetService](../../../services/backend/src/main/java/com/petcare/backend/pet/PetService.java), [PetSpecies](../../../services/backend/src/main/java/com/petcare/backend/pet/PetSpecies.java).
-- [CreatePetRequest](../../../services/backend/src/main/java/com/petcare/backend/pet/dto/CreatePetRequest.java), [UpdatePetRequest](../../../services/backend/src/main/java/com/petcare/backend/pet/dto/UpdatePetRequest.java), [PetDto](../../../services/backend/src/main/java/com/petcare/backend/pet/dto/PetDto.java).
-- [FileStorageService](../../../services/backend/src/main/java/com/petcare/backend/file/FileStorageService.java), [PetPhotoController](../../../services/backend/src/main/java/com/petcare/backend/pet/PetPhotoController.java), [GlobalExceptionHandler](../../../services/backend/src/main/java/com/petcare/backend/error/GlobalExceptionHandler.java).
+- [PetController](../../../services/backend/src/main/kotlin/com/petcare/backend/pet/PetController.kt), [PetService](../../../services/backend/src/main/kotlin/com/petcare/backend/pet/PetService.kt), [PetSpecies](../../../services/backend/src/main/kotlin/com/petcare/backend/pet/PetSpecies.kt).
+- [CreatePetRequest](../../../services/backend/src/main/kotlin/com/petcare/backend/pet/dto/CreatePetRequest.kt), [UpdatePetRequest](../../../services/backend/src/main/kotlin/com/petcare/backend/pet/dto/UpdatePetRequest.kt), [PetDto](../../../services/backend/src/main/kotlin/com/petcare/backend/pet/dto/PetDto.kt).
+- [FileStorageService](../../../services/backend/src/main/kotlin/com/petcare/backend/file/FileStorageService.kt), [PetPhotoController](../../../services/backend/src/main/kotlin/com/petcare/backend/pet/PetPhotoController.kt), [GlobalExceptionHandler](../../../services/backend/src/main/kotlin/com/petcare/backend/error/GlobalExceptionHandler.kt).
 - [PetFlowTest](../../../services/backend/src/test/java/com/petcare/backend/PetFlowTest.java), [Миграция профилей](../../../services/backend/src/main/resources/db/migration/V2__create_pets_table.sql).
