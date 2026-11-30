@@ -199,6 +199,59 @@ class FoodShoppingFlowTest {
     /* ---------------- Shopping list & purchase transaction ---------------- */
 
     @Test
+    void shoppingItemPatchPreservesNullAndOmittedFields() throws Exception {
+        String token = registerAndLogin(uniqueEmail());
+        long productId = createProduct(token, dryFoodPayload("Acana Puppy", 0, 2, 200));
+        long itemId = createItem(token, Map.of("productId", productId, "quantity", 2));
+        String path = "/api/v1/shopping-list/items/" + itemId;
+
+        mockMvc.perform(patch(path)
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"customName":null,"quantity":3}
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.customName").value("Acana Puppy"))
+                .andExpect(jsonPath("$.quantity").value(3))
+                .andExpect(jsonPath("$.unit").value("KG"))
+                .andExpect(jsonPath("$.productId").value(productId))
+                .andExpect(jsonPath("$.isPurchased").value(false));
+    }
+
+    @Test
+    void foreignShoppingItemCannotBeEditedOrPurchased() throws Exception {
+        String owner = registerAndLogin(uniqueEmail());
+        String other = registerAndLogin(uniqueEmail());
+        long productId = createProduct(owner, dryFoodPayload("Acana Puppy", 0, 2, 200));
+        long itemId = createItem(owner, Map.of("productId", productId, "quantity", 2));
+        String path = "/api/v1/shopping-list/items/" + itemId;
+
+        mockMvc.perform(patch(path)
+                        .header("Authorization", "Bearer " + other)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"quantity":3}
+                                """))
+                .andExpect(status().isNotFound());
+        mockMvc.perform(post(path + "/purchase")
+                        .header("Authorization", "Bearer " + other)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"addStockQuantity":3}
+                                """))
+                .andExpect(status().isNotFound());
+
+        mockMvc.perform(get(path).header("Authorization", "Bearer " + owner))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.quantity").value(2))
+                .andExpect(jsonPath("$.isPurchased").value(false));
+        mockMvc.perform(get("/api/v1/food-products/" + productId).header("Authorization", "Bearer " + owner))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.stockQuantity").value(0));
+    }
+
+    @Test
     void purchaseRestocksLinkedProductAtomically() throws Exception {
         String token = registerAndLogin(uniqueEmail());
         long productId = createProduct(token, dryFoodPayload("Acana Puppy", 0, 2, 200));
@@ -357,6 +410,15 @@ class FoodShoppingFlowTest {
                 .andExpect(jsonPath("$[0].customName").value("Pro Plan Adult"))
                 .andExpect(jsonPath("$[0].productId").value(productId))
                 .andExpect(jsonPath("$[0].isPurchased").value(false));
+
+        // Retrying the same completion does not consume another daily portion.
+        mockMvc.perform(post("/api/v1/tasks/" + taskId + "/complete").header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(taskId))
+                .andExpect(jsonPath("$.status").value("DONE"));
+        mockMvc.perform(get("/api/v1/food-products/" + productId).header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.stockQuantity").value(50));
 
         // Second feeding does NOT duplicate the open item (dedup guard).
         String task2 = mockMvc.perform(post("/api/v1/tasks")

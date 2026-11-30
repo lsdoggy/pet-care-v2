@@ -10,7 +10,7 @@ Pet Care — приложение для ухода за питомцами: п�
 
 | Каталог | Назначение |
 | --- | --- |
-| `services/backend` | Java 25, Spring Boot 4, Spring Security/JWT, Spring Data JPA, Flyway, Maven Wrapper |
+| `services/backend` | Kotlin, Java-тесты, JDK 25, Spring Boot 4, Spring Security/JWT, Spring Data JPA, Flyway, Maven Wrapper |
 | `apps/web` | React, TypeScript, Vite, React Router, CSS, Oxlint |
 | `apps/mobile` | React Native, Expo, TypeScript; запуск на Android, iOS и web |
 | `infra` | Docker Compose с PostgreSQL 17 |
@@ -39,12 +39,15 @@ Pet Care — приложение для ухода за питомцами: п�
 
 ## Backend и API
 
-- Java-код находится в `services/backend/src/main/java/com/petcare/backend`.
+- Backend-код находится в `services/backend/src/main/kotlin/com/petcare/backend`.
   Сохраняй группировку по предметным областям (`pet`, `task`, `vet`, `food`,
   `shopping`, `notification`, `device`, `user`).
 - Следуй существующему разделению: контроллеры принимают HTTP-запросы и DTO,
   сервисы реализуют бизнес-логику и транзакции, репозитории работают с БД.
   Используй конструкторное внедрение зависимостей.
+- Для ограничений Jakarta Validation на полях Kotlin DTO используй `@field:`.
+  При добавлении JPA-сущностей сохраняй настройку плагинов `spring` и `jpa`
+  в Maven, проверяй маппинг полей и работу прокси Hibernate.
 - Базовый путь API — `/api/v1`. Проверяй входные DTO средствами Jakarta Validation
   и обрабатывай ошибки через `error/GlobalExceptionHandler`.
 - Проверяй владельца каждого пользовательского ресурса на сервере. Сохраняй
@@ -114,17 +117,17 @@ Pet Care — приложение для ухода за питомцами: п�
 | Изменения | Рабочий каталог | Проверки |
 | --- | --- | --- |
 | Backend, API, миграции | `services/backend` | `./mvnw clean test` (нужен JDK 25) |
-| Web | `apps/web` | `npm run lint` и `npm run build` (включает `tsc -b`) |
-| Mobile | `apps/mobile` | `npx --no-install tsc --noEmit` и проверка затронутого сценария в Expo |
+| Web | `apps/web` | `npm test`, `npm run lint` и `npm run build` (включает `tsc -b`) |
+| Mobile | `apps/mobile` | `npm test`, `npm run typecheck` и проверка затронутого сценария в Expo |
 | Только документация | Корень репозитория | Проверка путей, команд, содержания и `git diff --check` |
 
-- Backend-тесты находятся в `services/backend/src/test/java/com/petcare/backend`.
+- Существующие backend-тесты находятся в `services/backend/src/test/java/com/petcare/backend`.
+  Maven сохраняет компиляцию Java-тестов после Kotlin-тестов из `src/test/kotlin`.
   Переиспользуй подход существующих `*FlowTest`: Spring Boot, MockMvc, H2 и Flyway.
 - Для нового поведения добавляй тесты; для исправлений проверяй регрессию,
   граничные случаи и изоляцию владельцев, когда это относится к задаче.
-- У web и mobile сейчас нет настроенных скриптов автоматических тестов.
-  Проверка типов и сборка не заменяют проверку поведения. Не внедряй новый
-  тестовый стек без необходимости для задачи.
+- Web и mobile используют Vitest. Запускай `npm test` из каталога клиента.
+  Проверка типов и сборка дополняют тесты и проверку пользовательских сценариев.
 - Не утверждай, что проверка прошла, если она не запускалась. Укажи команду,
   результат и причину, если запуск заблокирован окружением или зависимостями.
 

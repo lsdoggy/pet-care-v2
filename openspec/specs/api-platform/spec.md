@@ -49,7 +49,7 @@ Backend SHALL обслуживать `GET /api/v1/record-attachments/{filename}`
 
 ## Implementation references
 
-- [Health](../../../services/backend/src/main/java/com/petcare/backend/HealthController.java)
-- [Security и CORS](../../../services/backend/src/main/java/com/petcare/backend/config/SecurityConfig.java)
-- [Статические файлы](../../../services/backend/src/main/java/com/petcare/backend/config/WebConfig.java)
-- [Обработчики ошибок](../../../services/backend/src/main/java/com/petcare/backend/error/GlobalExceptionHandler.java)
+- [Health](../../../services/backend/src/main/kotlin/com/petcare/backend/HealthController.kt)
+- [Security и CORS](../../../services/backend/src/main/kotlin/com/petcare/backend/config/SecurityConfig.kt)
+- [Доступ к фотографиям](../../../services/backend/src/main/kotlin/com/petcare/backend/pet/PetPhotoController.kt)
+- [Обработчики ошибок](../../../services/backend/src/main/kotlin/com/petcare/backend/error/GlobalExceptionHandler.kt)

@@ -10,10 +10,12 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.security.MessageDigest;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 import java.util.HashMap;
+import java.util.HexFormat;
 import java.util.Map;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CyclicBarrier;
@@ -32,6 +34,8 @@ import org.springframework.test.web.servlet.RequestBuilder;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+
+import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Sprint 4: Veterinary Appointments & Records — CRUD, ownership isolation,
@@ -52,6 +56,18 @@ class VetFlowTest {
 
     @Autowired
     private JdbcTemplate jdbc;
+
+    @Autowired
+    private JsonMapper jsonMapper;
+
+    private record LegacyCreateRecordRequest(
+            Long petId,
+            Long appointmentId,
+            LocalDate visitDate,
+            String diagnosisText,
+            String recommendationsText,
+            String prescriptionsText) {
+    }
 
     private String uniqueEmail() {
         return "vetuser" + System.nanoTime() + "@example.com";
@@ -363,6 +379,27 @@ class VetFlowTest {
         mockMvc.perform(get("/api/v1/records").header("Authorization", "Bearer " + alice))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(1));
+    }
+
+    @Test
+    void keyedRecordCreationKeepsTheFingerprintOfJavaRequests() throws Exception {
+        String owner = registerAndLogin(uniqueEmail());
+        long petId = createPet(owner, "Pet");
+        String key = "legacy-fingerprint";
+        String diagnosis = "Diagnosis";
+
+        String created = response(keyedRecord(owner, petId, key, diagnosis), 201);
+        LocalDate visitDate = LocalDate.parse(JSON.readTree(created).get("visitDate").asText());
+        byte[] legacyJson = jsonMapper.writeValueAsBytes(
+                new LegacyCreateRecordRequest(petId, null, visitDate, diagnosis, null, null));
+        String legacyFingerprint = HexFormat.of().formatHex(
+                MessageDigest.getInstance("SHA-256").digest(legacyJson));
+
+        assertEquals(legacyFingerprint, jdbc.queryForObject("""
+                SELECT i.fingerprint FROM vet_record_idempotency i
+                JOIN pets p ON p.owner_id = i.owner_id
+                WHERE p.id = ? AND i.operation = 'CREATE' AND i.request_key = ?
+                """, String.class, petId, key));
     }
 
     @Test
