@@ -296,7 +296,7 @@ export const api = {
   deleteShoppingItem: (id: number, token: string) =>
     request<void>(`/shopping-list/items/${id}`, { method: 'DELETE' }, token),
 
-  /** Marks an item purchased; optional addStockQuantity restocks the linked product atomically. */
+  /** Pass null to purchase without restocking, or a quantity and unit to restock atomically. */
   purchaseShoppingItem: (id: number, body: PurchaseItemRequest | null, token: string) =>
     request<ShoppingItemDto>(
       `/shopping-list/items/${id}/purchase`,

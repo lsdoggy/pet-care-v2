@@ -66,7 +66,7 @@ export function ShoppingScreen() {
         if (!token) throw new ApiError(401, 'Not authenticated');
         await api.purchaseShoppingItem(
           item.id,
-          item.productId != null ? { addStockQuantity: item.quantity } : null,
+          item.productId != null ? { addStockQuantity: item.quantity, addStockUnit: item.unit } : null,
           token,
         );
         await load();

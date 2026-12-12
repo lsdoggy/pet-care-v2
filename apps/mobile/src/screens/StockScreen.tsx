@@ -1,3 +1,4 @@
+import { pluralRu } from '../lib/dashboard';
 import { STOCK_UNIT_LABELS } from '../api/types';
 import { useLanguage } from '../i18n/language';
 import { useCallback, useEffect, useState } from 'react';
@@ -9,10 +10,12 @@ import { FOOD_CATEGORY_LABELS, ENGLISH_FOOD_CATEGORY_LABELS } from '../api/types
 import { tokenStore } from '../auth/tokenStore';
 import { ScreenHeader } from '../components/ScreenHeader';
 
-/** Progress bar denominator: package size if set, otherwise threshold*2. */
 function stockPercent(p: FoodProductDto): number {
-  const capacity = p.packageSizeGrams && p.packageSizeGrams > 0 ? p.packageSizeGrams : Math.max(p.reorderThreshold * 2, 1);
-  return Math.min(100, Math.round((p.stockQuantity / capacity) * 100));
+  const scale = p.unit === 'KG' ? 1000 : 1;
+  const capacity = p.unit !== 'PCS' && p.packageSizeGrams
+    ? p.packageSizeGrams
+    : Math.max(p.reorderThreshold * scale * 2, 1);
+  return Math.min(100, Math.round((p.stockQuantity * scale * 100) / capacity));
 }
 
 /**
@@ -56,7 +59,7 @@ export function StockScreen() {
       try {
         const token = await tokenStore.get();
         if (!token) throw new ApiError(401, 'Not authenticated');
-        const updated = await api.updateFoodProduct(product.id, { stockQuantity: next }, token);
+        const updated = await api.updateFoodProduct(product.id, { stockQuantity: next, unit: product.unit }, token);
         setProducts((prev) => (prev ? prev.map((x) => (x.id === updated.id ? updated : x)) : prev));
         if (updated.lowStock) flash(language === 'ru' ? `«${updated.name}» заканчивается. Добавьте товар в список покупок.` : `"${updated.name}" is low — add it in the Buy tab.`);
       } catch {
@@ -103,6 +106,9 @@ export function StockScreen() {
         contentContainerStyle={{ paddingBottom: 16 }}
         renderItem={({ item }) => {
           const pct = stockPercent(item);
+          const days = item.unit !== 'PCS' && item.dailyPortionGrams && item.dailyPortionGrams > 0
+            ? Math.floor(item.stockQuantity * (item.unit === 'KG' ? 1000 : 1) / item.dailyPortionGrams)
+            : null;
           const busy = busyId === item.id;
           return (
             <View style={styles.card}>
@@ -131,6 +137,12 @@ export function StockScreen() {
               </View>
               <Text style={styles.hint}>
                 {language === 'ru' ? 'Порог пополнения' : 'Reorder at'} ≤ {item.reorderThreshold} {STOCK_UNIT_LABELS[language][item.unit]} · {pct}%
+                {days != null && (language === 'ru'
+                  ? ` · Хватит ещё на ${pluralRu(days, ['день', 'дня', 'дней'])}`
+                  : ` · ${days} ${days === 1 ? 'day' : 'days'} left`)}
+                {item.unit === 'KG' && (language === 'ru'
+                  ? ' · Для автосписания подтвердите единицы в веб-версии.'
+                  : ' · Confirm units on the web to enable automatic consumption.')}
               </Text>
 
               <View style={styles.actionsRow}>

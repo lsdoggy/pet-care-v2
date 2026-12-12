@@ -28,7 +28,7 @@ const inputStyle: React.CSSProperties = {
 function toIntOrNull(value: string): number | null {
   if (value.trim() === '') return null
   const n = Number(value)
-  return Number.isFinite(n) ? Math.trunc(n) : null
+  return Number.isInteger(n) ? n : null
 }
 
 /**
@@ -42,6 +42,8 @@ export default function ProductFormModal({ initial, submitting, onSubmit, onClos
   const [brand, setBrand] = useState(initial?.brand ?? '')
   const [category, setCategory] = useState<FoodCategory>(initial?.category ?? 'DRY')
   const [unit, setUnit] = useState<StockUnit>(initial?.unit ?? 'PCS')
+  const legacy = initial?.unit === 'KG'
+  const [confirmed, setConfirmed] = useState(false)
   const [packageSize, setPackageSize] = useState(String(initial?.packageSizeGrams ?? ''))
   const [dailyPortion, setDailyPortion] = useState(String(initial?.dailyPortionGrams ?? ''))
   const [stock, setStock] = useState(String(initial?.stockQuantity ?? ''))
@@ -52,7 +54,19 @@ export default function ProductFormModal({ initial, submitting, onSubmit, onClos
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault()
     if (!name.trim()) {
-      setLocalError('Name is required')
+      setLocalError(language === 'ru' ? 'Укажите название товара.' : 'Name is required')
+      return
+    }
+    const quantity = (value: string) => {
+      if (unit !== 'KG') return Number(value)
+      if (!/^\d*(?:\.\d{0,3})?$/.test(value)) return NaN
+      const [kg, fraction = ''] = value.split('.')
+      return Number(kg) * 1000 + Number(fraction.padEnd(3, '0'))
+    }
+    const stockQuantity = quantity(stock)
+    const reorderThreshold = quantity(threshold)
+    if (![stockQuantity, reorderThreshold].every(n => Number.isInteger(n) && n >= 0 && n <= 1000000)) {
+      setLocalError(language === 'ru' ? 'Укажите целые граммы или штуки от 0 до 1 000 000.' : 'Enter 0 to 1,000,000 whole grams or pieces.')
       return
     }
     setLocalError(null)
@@ -60,11 +74,11 @@ export default function ProductFormModal({ initial, submitting, onSubmit, onClos
       name: name.trim(),
       brand: brand.trim() || null,
       category,
-      unit,
-      packageSizeGrams: toIntOrNull(packageSize),
-      dailyPortionGrams: toIntOrNull(dailyPortion),
-      stockQuantity: toIntOrNull(stock) ?? 0,
-      reorderThreshold: toIntOrNull(threshold) ?? 0,
+      unit: unit === 'KG' ? 'G' : unit,
+      packageSizeGrams: unit === 'PCS' ? null : toIntOrNull(packageSize),
+      dailyPortionGrams: unit === 'PCS' ? null : toIntOrNull(dailyPortion),
+      stockQuantity,
+      reorderThreshold,
       notes: notes.trim() || null,
     })
   }
@@ -94,8 +108,19 @@ export default function ProductFormModal({ initial, submitting, onSubmit, onClos
           </div>
           <div style={{ flex: 1 }}>
             <label style={labelStyle}>{language === 'ru' ? 'Единица измерения' : 'Unit'}</label>
-            <select style={inputStyle} value={unit} onChange={(e) => setUnit(e.target.value as StockUnit)}>
-              {STOCK_UNITS.map((u) => (
+            <select style={inputStyle} value={unit} disabled={initial?.unit === 'PCS'}
+              onChange={(e) => {
+                const next = e.target.value as StockUnit
+                if (initial?.unit === 'G') {
+                  const scale = next === 'KG' ? 0.001 : 1000
+                  const convert = (value: string) => value ? String(Number((Number(value) * scale).toFixed(3))) : ''
+                  setStock(convert)
+                  setThreshold(convert)
+                }
+                setUnit(next)
+                setConfirmed(false)
+              }}>
+              {STOCK_UNITS.filter(u => !initial || initial.unit === 'PCS' || u !== 'PCS').map((u) => (
                 <option key={u} value={u}>
                   {STOCK_UNIT_LABELS[language][u]}
                 </option>
@@ -110,7 +135,9 @@ export default function ProductFormModal({ initial, submitting, onSubmit, onClos
               style={inputStyle}
               type="number"
               min={0}
-              max={1000000}
+              step={unit === 'KG' ? 0.001 : 1}
+              max={unit === 'KG' ? 1000 : 1000000}
+              required={legacy}
               value={stock}
               onChange={(e) => setStock(e.target.value)}
             />
@@ -121,13 +148,21 @@ export default function ProductFormModal({ initial, submitting, onSubmit, onClos
               style={inputStyle}
               type="number"
               min={0}
-              max={1000000}
+              step={unit === 'KG' ? 0.001 : 1}
+              max={unit === 'KG' ? 1000 : 1000000}
+              required={legacy}
               value={threshold}
               onChange={(e) => setThreshold(e.target.value)}
             />
           </div>
         </div>
-        <div style={{ display: 'flex', gap: 10 }}>
+        {legacy && <label>
+          <input type="checkbox" required checked={confirmed} onChange={e => setConfirmed(e.target.checked)} />
+          {language === 'ru'
+            ? 'Подтверждаю единицу остатка и порога. Сохранить оба значения в граммах.'
+            : 'I confirm the unit of both stock and threshold. Save both in grams.'}
+        </label>}
+        {unit !== 'PCS' && <div style={{ display: 'flex', gap: 10 }}>
           <div style={{ flex: 1 }}>
             <label style={labelStyle}>{language === 'ru' ? 'Размер упаковки, г' : 'Package size, g'}</label>
             <input
@@ -150,7 +185,7 @@ export default function ProductFormModal({ initial, submitting, onSubmit, onClos
               onChange={(e) => setDailyPortion(e.target.value)}
             />
           </div>
-        </div>
+        </div>}
         <div>
           <label style={labelStyle}>{language === 'ru' ? 'Заметки' : 'Notes'}</label>
           <textarea
@@ -160,7 +195,7 @@ export default function ProductFormModal({ initial, submitting, onSubmit, onClos
             maxLength={2000}
           />
         </div>
-        {localError ? <p style={{ color: '#c0392b', fontSize: 13, margin: 0 }}>{language === 'ru' ? 'Укажите название товара.' : localError}</p> : null}
+        {localError ? <p style={{ color: '#c0392b', fontSize: 13, margin: 0 }}>{localError}</p> : null}
         <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end' }}>
           <button type="button" style={cancelBtn} onClick={onClose}>
             {language === 'ru' ? 'Отмена' : 'Cancel'}

@@ -1,4 +1,5 @@
 import { TasksScreen } from '../src/screens/TasksScreen';
+import { StockScreen } from '../src/screens/StockScreen';
 import { beforeEach, afterEach, describe, it, expect, vi } from 'vitest';
 import { create, act, type ReactTestRenderer } from 'react-test-renderer';
 import { QuickPurchaseModal, DashboardScreen } from '../src/screens/DashboardScreen';
@@ -133,4 +134,14 @@ it('refreshes overdue tasks on completion and returns to an empty dashboard', as
   expect(api.listUpcomingTasks).toHaveBeenCalledTimes(4);
   expect(renderedText()).toContain('Срочных дел нет');
   expect(renderedText()).toContain('Впереди нет запланированных событий');
+});
+
+it.each([['KG', 2, 67], ['G', 2000, 67], ['PCS', 6, 50]])('uses compatible units for %s', async (unit, stockQuantity, percent) => {
+  vi.mocked(api.listFoodProducts).mockResolvedValue([{ id: 1, name: 'Food', category: 'DRY', unit,
+    stockQuantity, reorderThreshold: stockQuantity, dailyPortionGrams: 100, packageSizeGrams: 3000, lowStock: true } as any]);
+  await act(async () => { tree = create(<StockScreen />); });
+  expect(renderedText()).toMatch(/Заканчивается/);
+  expect(tree.root.findByProps({ accessibilityRole: 'progressbar' }).props.accessibilityValue.now).toBe(percent);
+  if (unit === 'PCS') expect(renderedText()).not.toContain('Хватит');
+  else expect(renderedText()).toContain('Хватит ещё на 20 дней');
 });

@@ -52,7 +52,6 @@ export default function ShoppingListPage() {
   const { user, loading } = useAuth()
   const [items, setItems] = useState<ShoppingItemDto[]>([])
   const [suggestions, setSuggestions] = useState<FoodProductDto[]>([])
-  const [productNameById, setProductNameById] = useState<Map<number, string>>(new Map())
   const [error, setError] = useState<Record<'ru' | 'en', string> | null>(null)
   const [quickName, setQuickName] = useState('')
   const [busyId, setBusyId] = useState<number | null>(null)
@@ -60,11 +59,10 @@ export default function ShoppingListPage() {
   const load = useCallback(() => {
     const token = tokenStore.get()
     if (!token) return
-    Promise.all([api.listShoppingItems(token), api.listShoppingSuggestions(token), api.listFoodProducts(token)])
-      .then(([list, sugg, products]) => {
+    Promise.all([api.listShoppingItems(token), api.listShoppingSuggestions(token)])
+      .then(([list, sugg]) => {
         setItems(list)
         setSuggestions(sugg)
-        setProductNameById(new Map(products.map((p) => [p.id, p.name])))
         setError(null)
       })
       .catch(() => setError({ ru: 'Не удалось загрузить покупки.', en: 'Failed to load shopping list' }))
@@ -101,7 +99,7 @@ export default function ShoppingListPage() {
     try {
       await api.purchaseShoppingItem(
         item.id,
-        item.productId != null ? { addStockQuantity: item.quantity } : null,
+        item.productId != null ? { addStockQuantity: item.quantity, addStockUnit: item.unit } : null,
         token,
       )
       load()
@@ -198,7 +196,7 @@ export default function ShoppingListPage() {
             {item.customName}
             <span style={{ color: '#6b7280', fontSize: 13, marginLeft: 6 }}>
               × {item.quantity} {STOCK_UNIT_LABELS[language][item.unit]}
-              {item.productId != null && productNameById.has(item.productId) ? (language === 'ru' ? ' · из каталога' : ' · from catalog') : ''}
+              {item.productId != null ? (language === 'ru' ? ' · из каталога' : ' · from catalog') : ''}
             </span>
           </span>
           <button style={smallBtn} onClick={() => removeItem(item)} aria-label={language === 'ru' ? 'Удалить покупку' : 'Remove item'}>

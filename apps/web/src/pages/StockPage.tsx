@@ -1,3 +1,4 @@
+import { daysLeft, pluralRu } from '../lib/dashboard'
 import { STOCK_UNIT_LABELS } from '../api/types'
 import { useLanguage } from '../i18n/language'
 import { useCallback, useEffect, useState } from 'react'
@@ -48,16 +49,12 @@ const primaryBtn: React.CSSProperties = {
   fontSize: 14,
 }
 
-/** Progress bar denominator: package size if set, otherwise threshold*2 (so the bar is meaningful). */
 function stockPercent(p: FoodProductDto): number {
-  const capacity = p.packageSizeGrams && p.packageSizeGrams > 0 ? p.packageSizeGrams : Math.max(p.reorderThreshold * 2, 1)
-  return Math.min(100, Math.round((p.stockQuantity / capacity) * 100))
-}
-
-/** Estimated days left when daily portion is known — shown as a hint on the card. */
-function daysLeft(p: FoodProductDto): string | null {
-  if (!p.dailyPortionGrams || p.dailyPortionGrams <= 0) return null
-  return `${Math.floor(p.stockQuantity / p.dailyPortionGrams)} days left`
+  const scale = p.unit === 'KG' ? 1000 : 1
+  const capacity = p.unit !== 'PCS' && p.packageSizeGrams
+    ? p.packageSizeGrams
+    : Math.max(p.reorderThreshold * scale * 2, 1)
+  return Math.min(100, Math.round((p.stockQuantity * scale * 100) / capacity))
 }
 
 /**
@@ -118,7 +115,7 @@ export default function StockPage() {
     const next = Math.max(0, p.stockQuantity + delta)
     if (next === p.stockQuantity) return
     try {
-      const updated = await api.updateFoodProduct(p.id, { stockQuantity: next }, token)
+      const updated = await api.updateFoodProduct(p.id, { stockQuantity: next, unit: p.unit }, token)
       setProducts((prev) => prev.map((x) => (x.id === p.id ? updated : x)))
       // Backend suggestion logic: dropping stock to/below the reorder threshold means it's time to buy.
       if (updated.lowStock) flash(language === 'ru' ? `«${updated.name}» заканчивается. Добавьте товар в список покупок.` : `"${updated.name}" is low on stock — add it to the shopping list.`)
@@ -230,11 +227,16 @@ export default function StockPage() {
               <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 6, fontSize: 12, color: '#6b7280' }}>
                 <span>
                   {language === 'ru' ? 'Порог пополнения' : 'Reorder at'} ≤ {p.reorderThreshold} {STOCK_UNIT_LABELS[language][p.unit]}
-                  {days ? ` · ${days}` : ''}
+                  {days != null && (language === 'ru'
+                    ? ` · Хватит ещё на ${pluralRu(days, ['день', 'дня', 'дней'])}`
+                    : ` · ${days} ${days === 1 ? 'day' : 'days'} left`)}
                 </span>
                 <span>{pct}%</span>
               </div>
 
+              {p.unit === 'KG' && <p>{language === 'ru'
+                ? 'Подтвердите единицы в редакторе. До этого автоматическое списание приостановлено.'
+                : 'Confirm units in the editor to enable automatic consumption.'}</p>}
               {p.notes && <p style={{ fontSize: 13, color: '#4a5568', margin: '8px 0 0' }}>{p.notes}</p>}
 
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 12 }}>

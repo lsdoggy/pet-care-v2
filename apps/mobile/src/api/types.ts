@@ -373,7 +373,10 @@ export interface CreateFoodProductRequest {
 }
 
 /** PATCH semantics: null/undefined = keep current value. */
-export type UpdateFoodProductRequest = Partial<CreateFoodProductRequest>;
+export type UpdateFoodProductRequest = Partial<CreateFoodProductRequest> & (
+  | { unit: StockUnit }
+  | { stockQuantity?: null; reorderThreshold?: null }
+);
 
 export interface CreateShoppingItemRequest {
   /** Linked mode ("Add to Shopping List"). */
@@ -385,6 +388,6 @@ export interface CreateShoppingItemRequest {
 }
 
 export interface PurchaseItemRequest {
-  /** Optional restock amount applied to the linked product in the same transaction. */
-  addStockQuantity?: number | null;
+  addStockUnit: StockUnit;
+  addStockQuantity: number;
 }
