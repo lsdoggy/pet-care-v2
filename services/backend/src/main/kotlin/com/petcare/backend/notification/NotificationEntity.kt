@@ -58,11 +58,18 @@ class NotificationEntity(
     lateinit var createdAt: Instant
         protected set
 
+    @field:Column(name = "retry_count", nullable = false)
+    var retryCount: Int = 0
+
+    @field:Column(name = "next_attempt_at")
+    var nextAttemptAt: Instant? = null
+
     @PrePersist
     fun onCreate() {
         if (!::createdAt.isInitialized) {
             createdAt = Instant.now()
         }
+        nextAttemptAt = nextRetry(createdAt)
     }
 
     /** Marks the push as opened by the user (channel_status -> read, see V6 CHECK constraint). */

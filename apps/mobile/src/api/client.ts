@@ -248,7 +248,7 @@ export const api = {
     request<NotificationDto[]>('/notifications', { method: 'GET' }, jwt),
 
   unreadNotificationCount: (jwt: string) =>
-    request<{ count: number }>('/notifications/unread-count', { method: 'GET' }, jwt),
+    request<number>('/notifications/unread-count', { method: 'GET' }, jwt),
 
   markNotificationRead: (id: number, jwt: string) =>
     request<NotificationDto>(`/notifications/${id}/read`, { method: 'POST' }, jwt),

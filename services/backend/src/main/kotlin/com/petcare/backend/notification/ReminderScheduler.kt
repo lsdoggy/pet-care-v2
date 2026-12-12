@@ -79,7 +79,7 @@ class ReminderScheduler(
         }
     }
 
-    /** Minimal retry logic: re-deliver pending/failed notifications once per minute. */
+    /** Poll a bounded batch of due retries. */
     @Scheduled(fixedDelayString = "\${app.notifications.retry-interval-ms:60000}",
                    initialDelayString = "\${app.notifications.initial-delay-ms:30000}")
     fun retryUndelivered() {

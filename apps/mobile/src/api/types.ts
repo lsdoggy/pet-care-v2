@@ -14,11 +14,11 @@ export interface UserDto {
   createdAt: string;
 }
 
-/** Mirrors backend ChannelStatus enum (stored lowercase in the DB). 'read' = user has seen it. */
-export type NotificationChannelStatus = 'pending' | 'sent' | 'failed' | 'read';
+/** Mirrors backend ChannelStatus enum in the JSON feed. */
+export type NotificationChannelStatus = 'PENDING' | 'SENT' | 'FAILED' | 'READ';
 
 /** Mirrors backend NotificationType enum: delivery channel of the notification. */
-export type NotificationType = 'push' | 'email';
+export type NotificationType = 'PUSH' | 'EMAIL';
 
 /** One row of GET /api/v1/notifications (newest first). */
 export interface NotificationDto {
