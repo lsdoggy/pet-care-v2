@@ -90,6 +90,13 @@ class CareTaskFlowTest {
         long later = createTask(token, petId, "Feed Rex", "FOOD", now.plus(2, ChronoUnit.DAYS), null);
         long sooner = createTask(token, petId, "Vet visit", "VET", now.plus(1, ChronoUnit.HOURS), null);
 
+        // Dashboard must still receive overdue PENDING tasks.
+        mockMvc.perform(patch("/api/v1/tasks/" + sooner)
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(JSON.writeValueAsString(Map.of("dueAt", now.minus(1, ChronoUnit.HOURS).toString()))))
+                .andExpect(status().isOk());
+
         // GET /tasks/upcoming -> pending only, due_at ASC.
         mockMvc.perform(get("/api/v1/tasks/upcoming").header("Authorization", "Bearer " + token))
                 .andExpect(status().isOk())

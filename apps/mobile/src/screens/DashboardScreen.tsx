@@ -87,7 +87,7 @@ export function DashboardScreen({ user, onLogout, onTabChange }: Props) {
       // Параллельная загрузка — те же четыре GET-эндпоинта, что использует web-дашборд.
       const results = await Promise.allSettled([
         api.listPets(token),
-        api.listTasks(token),
+        api.listUpcomingTasks(token),
         api.listAppointments(token),
         api.listFoodProducts(token),
       ]);

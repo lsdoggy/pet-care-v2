@@ -1,3 +1,5 @@
+import { createElement, Fragment, type ReactNode } from 'react';
+
 export const ActivityIndicator = 'ActivityIndicator';
 export const Image = 'Image';
 export const KeyboardAvoidingView = 'KeyboardAvoidingView';
@@ -14,3 +16,11 @@ export const AppState = { currentState: 'active', addEventListener: (_event: str
   listeners.add(listener); return { remove: () => listeners.delete(listener) };
 } };
 export function changeAppState(state: string) { AppState.currentState = state; for (const listener of listeners) listener(state); }
+export const Switch = 'Switch';
+export function FlatList<T>({ data, renderItem, keyExtractor }: {
+  data: T[];
+  renderItem: (row: { item: T; index: number }) => ReactNode;
+  keyExtractor: (item: T) => string;
+}) {
+  return data.map((item, index) => createElement(Fragment, { key: keyExtractor(item) }, renderItem({ item, index })));
+}
