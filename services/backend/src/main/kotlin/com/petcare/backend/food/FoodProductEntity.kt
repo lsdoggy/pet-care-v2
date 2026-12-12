@@ -56,6 +56,12 @@ class FoodProductEntity(
     @field:Column(nullable = false, length = 10)
     var unit: StockUnit = unit
 
+    @field:Column(name = "legacy_stock_quantity")
+    var legacyStockQuantity: Int? = null
+
+    @field:Column(name = "legacy_reorder_threshold")
+    var legacyReorderThreshold: Int? = null
+
     @field:Column(columnDefinition = "text")
     var notes: String? = null
 

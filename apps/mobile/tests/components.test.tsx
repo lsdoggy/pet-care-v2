@@ -1,3 +1,5 @@
+import { TasksScreen } from '../src/screens/TasksScreen';
+import { StockScreen } from '../src/screens/StockScreen';
 import { beforeEach, afterEach, describe, it, expect, vi } from 'vitest';
 import { create, act, type ReactTestRenderer } from 'react-test-renderer';
 import { QuickPurchaseModal, DashboardScreen } from '../src/screens/DashboardScreen';
@@ -5,7 +7,7 @@ import { AppState, changeAppState, listeners } from './nativeMock';
 import { AddToGoogleCalendar } from '../src/components/AddToGoogleCalendar';
 import { LanguageContext } from '../src/i18n/language';
 import { api } from '../src/api/client';
-vi.mock('../src/api/client', () => ({ api: { createShoppingItem: vi.fn(), createFoodProduct: vi.fn(), listPets: vi.fn(), listTasks: vi.fn(), listAppointments: vi.fn(), listFoodProducts: vi.fn() }, ApiError: Error, resolveFileUrl: () => null }));
+vi.mock('../src/api/client', () => ({ api: { completeTask: vi.fn(), createShoppingItem: vi.fn(), createFoodProduct: vi.fn(), listPets: vi.fn(), listUpcomingTasks: vi.fn(), listAppointments: vi.fn(), listFoodProducts: vi.fn() }, ApiError: Error, resolveFileUrl: () => null }));
 vi.mock('../src/auth/tokenStore', () => ({ tokenStore: { get: vi.fn(async () => 'token') } }));
 vi.mock('../src/navigation/AppStack', () => ({ useNavigation: () => ({ push: vi.fn() }) }));
 vi.mock('../src/components/ScreenHeader', () => ({ ScreenHeader: () => null, headerActionStyles: {} }));
@@ -99,17 +101,47 @@ describe('dashboard clock lifecycle and view model', () => {
   it('updates urgency/count/feed without network; foreground midnight; cleans resources', async () => {
     vi.useFakeTimers(); vi.setSystemTime(new Date('2026-11-13T12:00:00+03:00'));
     vi.mocked(api.listPets).mockResolvedValue([{ id: 1, name: 'Pet', species: 'CAT', birthDate: null } as any]);
-    vi.mocked(api.listTasks).mockResolvedValue([{ id: 1, title: 'Deadline', petName: 'Pet', status: 'PENDING', dueAt: new Date(Date.now() + 1).toISOString() } as any]);
+    vi.mocked(api.listUpcomingTasks).mockResolvedValue([{ id: 1, title: 'Deadline', petName: 'Pet', status: 'PENDING', dueAt: new Date(Date.now() + 1).toISOString() } as any]);
     vi.mocked(api.listAppointments).mockResolvedValue([]); vi.mocked(api.listFoodProducts).mockResolvedValue([]);
     await act(async () => { tree = create(<DashboardScreen user={{ email: 'user@example.com' } as any} onLogout={vi.fn()} onTabChange={vi.fn()} />); });
     expect(renderedText()).toContain('На сегодня задач: 1');
     await act(async () => { vi.advanceTimersByTime(60_000); });
     const json = renderedText(); expect(json).toContain('Просрочено задач: 1'); expect(json).toContain('Просрочено сегодня'); expect(json).toContain('Впереди нет запланированных событий');
-    expect(api.listTasks).toHaveBeenCalledOnce();
+    expect(api.listUpcomingTasks).toHaveBeenCalledOnce();
     await act(async () => changeAppState('background')); expect(vi.getTimerCount()).toBe(0);
     vi.setSystemTime(new Date('2026-11-14T12:00:00+03:00'));
     await act(async () => changeAppState('active'));
-    expect(renderedText()).toContain('Просрочено на 1 день'); expect(api.listTasks).toHaveBeenCalledOnce();
+    expect(renderedText()).toContain('Просрочено на 1 день'); expect(api.listUpcomingTasks).toHaveBeenCalledOnce();
     await act(async () => tree.unmount()); expect(listeners.size).toBe(0); expect(vi.getTimerCount()).toBe(0);
   });
+});
+
+it('refreshes overdue tasks on completion and returns to an empty dashboard', async () => {
+  const task = { id: 8, type: 'OTHER', title: 'Walk', petName: 'Pet', dueAt: new Date(Date.now() - 60000).toISOString(), status: 'PENDING' } as const;
+  vi.mocked(api.listPets).mockResolvedValue([{ id: 1, name: 'Pet', species: 'CAT', birthDate: null } as any]);
+  vi.mocked(api.listAppointments).mockResolvedValue([]);
+  vi.mocked(api.listFoodProducts).mockResolvedValue([]);
+  vi.mocked(api.listUpcomingTasks).mockResolvedValueOnce([task as any]).mockResolvedValueOnce([task as any]).mockResolvedValue([]);
+  vi.mocked(api.completeTask).mockResolvedValue({ ...task, status: 'DONE' } as any);
+  const home = <DashboardScreen user={{ email: 'test@example.com' } as any} onLogout={vi.fn()} onTabChange={vi.fn()} />;
+  await act(async () => { tree = create(home); });
+  expect(renderedText()).toContain('Walk');
+  await act(async () => tree.update(<TasksScreen />));
+  await act(async () => input('Завершить задачу «Walk»').props.onPress());
+  expect(api.completeTask).toHaveBeenCalledWith(8, 'token');
+  expect(renderedText()).not.toContain('Walk');
+  await act(async () => tree.update(home));
+  expect(api.listUpcomingTasks).toHaveBeenCalledTimes(4);
+  expect(renderedText()).toContain('Срочных дел нет');
+  expect(renderedText()).toContain('Впереди нет запланированных событий');
+});
+
+it.each([['KG', 2, 67], ['G', 2000, 67], ['PCS', 6, 50]])('uses compatible units for %s', async (unit, stockQuantity, percent) => {
+  vi.mocked(api.listFoodProducts).mockResolvedValue([{ id: 1, name: 'Food', category: 'DRY', unit,
+    stockQuantity, reorderThreshold: stockQuantity, dailyPortionGrams: 100, packageSizeGrams: 3000, lowStock: true } as any]);
+  await act(async () => { tree = create(<StockScreen />); });
+  expect(renderedText()).toMatch(/Заканчивается/);
+  expect(tree.root.findByProps({ accessibilityRole: 'progressbar' }).props.accessibilityValue.now).toBe(percent);
+  if (unit === 'PCS') expect(renderedText()).not.toContain('Хватит');
+  else expect(renderedText()).toContain('Хватит ещё на 20 дней');
 });

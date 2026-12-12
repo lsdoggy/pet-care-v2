@@ -1,5 +1,6 @@
 package com.petcare.backend;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
@@ -13,6 +14,9 @@ import java.util.HashMap;
 import java.util.Map;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -80,7 +84,7 @@ class FoodShoppingFlowTest {
         Map<String, Object> p = new HashMap<>();
         p.put("name", name);
         p.put("category", "DRY");
-        p.put("unit", "KG");
+        p.put("unit", "G");
         p.put("stockQuantity", stock);
         p.put("reorderThreshold", threshold);
         p.put("dailyPortionGrams", portion);
@@ -96,6 +100,175 @@ class FoodShoppingFlowTest {
                 .andExpect(status().isCreated())
                 .andReturn().getResponse().getContentAsString();
         return JSON.readTree(body).get("id").asLong();
+    }
+
+    @Autowired
+    private com.petcare.backend.food.FoodProductService products;
+
+    @Autowired
+    private jakarta.persistence.EntityManagerFactory entityManagerFactory;
+
+    @ParameterizedTest
+    @ValueSource(ints = {1, 10, 100})
+    void suggestionQueryCount(int count) throws Exception {
+        String email = uniqueEmail();
+        String token = registerAndLogin(email);
+        for (int i = count; i > 0; i--) {
+            createProduct(token, dryFoodPayload("Food %03d".formatted(i), 2, 2, 100));
+        }
+        var stats = entityManagerFactory.unwrap(org.hibernate.SessionFactory.class).getStatistics();
+        boolean enabled = stats.isStatisticsEnabled();
+        stats.setStatisticsEnabled(true);
+        try {
+            long before = stats.getPrepareStatementCount();
+            var suggestions = products.listLowStockSuggestions(email);
+            long queries = stats.getPrepareStatementCount() - before;
+            System.out.printf("low=%d queries=%d%n", count, queries);
+            assertEquals(count, suggestions.size());
+            for (int i = 0; i < count; i++) {
+                assertEquals("Food %03d".formatted(i + 1), suggestions.get(i).name());
+            }
+            assertEquals(2, queries);
+        } finally {
+            stats.setStatisticsEnabled(enabled);
+        }
+    }
+
+    @Test
+    void suggestionsExcludeOnlyOwnLinkedOpenItems() throws Exception {
+        String email = uniqueEmail();
+        String token = registerAndLogin(email);
+        String other = uniqueEmail();
+        String otherToken = registerAndLogin(other);
+        createProduct(otherToken, dryFoodPayload("Other", 0, 1, 100));
+        long id = createProduct(token, dryFoodPayload("Food", 1, 1, 100));
+        createProduct(token, dryFoodPayload("Full", 2, 1, 100));
+        createItem(token, Map.of("customName", "Food"));
+        long item = createItem(token, Map.of("productId", id));
+        jdbc.update("update shopping_list_items set is_purchased=true, purchased_at=now() where id=?", item);
+        // Even a stale cross-owner reference must not hide this product.
+        jdbc.update("insert into shopping_list_items(owner_id, product_id, custom_name) "
+                + "select id, ?, 'Food' from users where email=?", id, other);
+        assertEquals(java.util.List.of(id), products.listLowStockSuggestions(email).stream()
+                .map(product -> product.id()).toList());
+        createItem(token, Map.of("productId", id));
+        assertEquals(0, products.listLowStockSuggestions(email).size());
+    }
+
+    @ParameterizedTest
+    @CsvSource({"KG,2,2,1900", "G,2000,2000,1900", "PCS,6,6,6"})
+    void feedingConsumesOnlyMass(String unit, int stock, int threshold, int remaining) throws Exception {
+        String token = registerAndLogin(uniqueEmail());
+        long petId = createPet(token, "Rex");
+        var payload = dryFoodPayload("Test food", stock, threshold, 100);
+        payload.put("unit", unit);
+        long id = createProduct(token, payload);
+        mockMvc.perform(get("/api/v1/food-products/{id}", id).header("Authorization", "Bearer " + token))
+                .andExpect(jsonPath("$.unit").value(unit.equals("PCS") ? "PCS" : "G"))
+                .andExpect(jsonPath("$.reorderThreshold").value(unit.equals("PCS") ? 6 : 2000))
+                .andExpect(jsonPath("$.lowStock").value(true));
+        if (unit.equals("PCS")) {
+            // Existing records may still have gram metadata even though new PCS products ignore it.
+            jdbc.update("update food_products set daily_portion_grams=100,package_size_grams=3000 where id=?", id);
+        }
+        String task = mockMvc.perform(post("/api/v1/tasks")
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(JSON.writeValueAsString(Map.of("petId", petId, "title", "Test food",
+                                "type", "FOOD", "dueAt", Instant.now().plusSeconds(3600).toString()))))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+        mockMvc.perform(post("/api/v1/tasks/{id}/complete", JSON.readTree(task).get("id").asLong())
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk());
+        mockMvc.perform(get("/api/v1/food-products/{id}", id).header("Authorization", "Bearer " + token))
+                .andExpect(jsonPath("$.stockQuantity").value(remaining))
+                .andExpect(jsonPath("$.lowStock").value(true));
+    }
+
+    @Test
+    void exactGramsAndConfirmedLegacyUnits() throws Exception {
+        String token = registerAndLogin(uniqueEmail());
+        var payload = dryFoodPayload("Food", 2, 2, 100);
+        payload.put("unit", "KG");
+        payload.put("stockQuantity", 1.901);
+        long id = createProduct(token, payload);
+        mockMvc.perform(get("/api/v1/food-products/{id}", id).header("Authorization", "Bearer " + token))
+                .andExpect(jsonPath("$.stockQuantity").value(1901))
+                .andExpect(jsonPath("$.reorderThreshold").value(2000));
+        for (String invalid : new String[]{"{\"unit\":\"PCS\"}", "{\"unit\":\"KG\"}", "{\"unit\":\"G\",\"stockQuantity\":0.2}", "{\"reorderThreshold\":1}"}) {
+            mockMvc.perform(patch("/api/v1/food-products/{id}", id).header("Authorization", "Bearer " + token)
+                            .contentType(MediaType.APPLICATION_JSON).content(invalid))
+                    .andExpect(status().isBadRequest());
+        }
+        jdbc.update("update food_products set unit='KG',stock_quantity=2,reorder_threshold=1 where id=?", id);
+        long legacyItem = createItem(token, Map.of("productId", id, "quantity", 1));
+        for (int i = 0; i < 2; i++) {
+            mockMvc.perform(patch("/api/v1/food-products/{id}", id).header("Authorization", "Bearer " + token)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(JSON.writeValueAsString(Map.of("unit", "G", "stockQuantity", 2000, "reorderThreshold", 1000))))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.unit").value("G"))
+                    .andExpect(jsonPath("$.stockQuantity").value(2000));
+        }
+        mockMvc.perform(patch("/api/v1/food-products/{id}", id).header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"stockQuantity\":3}"))
+                .andExpect(status().isBadRequest());
+        String purchase = "/api/v1/shopping-list/items/{id}/purchase";
+        mockMvc.perform(post(purchase, legacyItem).header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"addStockQuantity\":1}"))
+                .andExpect(status().isBadRequest());
+        mockMvc.perform(post(purchase, legacyItem).header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(JSON.writeValueAsString(Map.of("addStockQuantity", 1, "addStockUnit", "KG"))))
+                .andExpect(status().isOk());
+        mockMvc.perform(get("/api/v1/food-products/{id}", id).header("Authorization", "Bearer " + token))
+                .andExpect(jsonPath("$.stockQuantity").value(3000));
+        assertEquals(2, jdbc.queryForObject("select legacy_stock_quantity from food_products where id=?", Integer.class, id));
+        assertEquals(1, jdbc.queryForObject("select legacy_reorder_threshold from food_products where id=?", Integer.class, id));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"{\"addStockUnit\":\"G\"}", "{\"addStockQuantity\":1}"})
+    void incompleteRestockLeavesTheItemOpen(String body) throws Exception {
+        String token = registerAndLogin(uniqueEmail());
+        long product = createProduct(token, dryFoodPayload("Food", 900, 2000, 100));
+        long item = createItem(token, Map.of("productId", product));
+        mockMvc.perform(post("/api/v1/shopping-list/items/{id}/purchase", item)
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isBadRequest());
+        mockMvc.perform(get("/api/v1/shopping-list/items/{id}", item).header("Authorization", "Bearer " + token))
+                .andExpect(jsonPath("$.isPurchased").value(false));
+    }
+
+    @Test
+    void incompatibleRestockRollsBackAndKilogramsConvertOnce() throws Exception {
+        String token = registerAndLogin(uniqueEmail());
+        long product = createProduct(token, dryFoodPayload("Food", 900, 2000, 100));
+        long item = createItem(token, Map.of("productId", product, "unit", "KG"));
+        for (String unit : new String[]{"PCS", "KG", "KG"}) {
+            mockMvc.perform(post("/api/v1/shopping-list/items/{id}/purchase", item)
+                            .header("Authorization", "Bearer " + token).contentType(MediaType.APPLICATION_JSON)
+                            .content(JSON.writeValueAsString(Map.of("addStockQuantity", 1, "addStockUnit", unit))))
+                    .andExpect(unit.equals("PCS") ? status().isBadRequest() : status().isOk());
+        }
+        mockMvc.perform(get("/api/v1/food-products/{id}", product).header("Authorization", "Bearer " + token))
+                .andExpect(jsonPath("$.stockQuantity").value(1900));
+    }
+
+    @Test
+    void rejectLossyOrOversizedStock() throws Exception {
+        String token = registerAndLogin(uniqueEmail());
+        for (String unit : new String[]{"KG", "PCS", "G"}) {
+            var body = dryFoodPayload("Food", 0, 2, 100);
+            body.put("unit", unit);
+            for (double quantity : new double[]{0.0001, 1000001}) {
+                body.put("stockQuantity", quantity);
+                mockMvc.perform(post("/api/v1/food-products").header("Authorization", "Bearer " + token)
+                                .contentType(MediaType.APPLICATION_JSON).content(JSON.writeValueAsString(body)))
+                        .andExpect(status().isBadRequest());
+            }
+        }
     }
 
     /* ---------------- Food product CRUD ---------------- */
@@ -117,7 +290,7 @@ class FoodShoppingFlowTest {
             mockMvc.perform(patch("/api/v1/food-products/" + id)
                             .header("Authorization", "Bearer " + token)
                             .contentType(MediaType.APPLICATION_JSON)
-                            .content(JSON.writeValueAsString(Map.of("stockQuantity", stock))))
+                            .content(JSON.writeValueAsString(Map.of("stockQuantity", stock, "unit", "G"))))
                     .andExpect(status().isOk());
         }
 
@@ -144,7 +317,7 @@ class FoodShoppingFlowTest {
         mockMvc.perform(patch("/api/v1/food-products/" + id)
                         .header("Authorization", "Bearer " + token)
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(JSON.writeValueAsString(Map.of("stockQuantity", 1))))
+                        .content(JSON.writeValueAsString(Map.of("stockQuantity", 1, "unit", "G"))))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.stockQuantity").value(1))
                 .andExpect(jsonPath("$.lowStock").value(true));
@@ -214,7 +387,7 @@ class FoodShoppingFlowTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.customName").value("Acana Puppy"))
                 .andExpect(jsonPath("$.quantity").value(3))
-                .andExpect(jsonPath("$.unit").value("KG"))
+                .andExpect(jsonPath("$.unit").value("G"))
                 .andExpect(jsonPath("$.productId").value(productId))
                 .andExpect(jsonPath("$.isPurchased").value(false));
     }
@@ -238,7 +411,7 @@ class FoodShoppingFlowTest {
                         .header("Authorization", "Bearer " + other)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"addStockQuantity":3}
+                                {"addStockQuantity":3,"addStockUnit":"G"}
                                 """))
                 .andExpect(status().isNotFound());
 
@@ -269,7 +442,7 @@ class FoodShoppingFlowTest {
         mockMvc.perform(post("/api/v1/shopping-list/items/" + itemId + "/purchase")
                         .header("Authorization", "Bearer " + token)
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(JSON.writeValueAsString(Map.of("addStockQuantity", 3))))
+                        .content(JSON.writeValueAsString(Map.of("addStockQuantity", 3, "addStockUnit", "G"))))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.isPurchased").value(true))
                 .andExpect(jsonPath("$.purchasedAt").exists());
@@ -288,7 +461,7 @@ class FoodShoppingFlowTest {
         mockMvc.perform(post("/api/v1/shopping-list/items/" + itemId + "/purchase")
                         .header("Authorization", "Bearer " + token)
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(JSON.writeValueAsString(Map.of("addStockQuantity", 3))))
+                        .content(JSON.writeValueAsString(Map.of("addStockQuantity", 3, "addStockUnit", "G"))))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.purchasedAt").value(firstPurchasedAt));
 
@@ -306,7 +479,7 @@ class FoodShoppingFlowTest {
         mockMvc.perform(post("/api/v1/shopping-list/items/" + itemId + "/purchase")
                         .header("Authorization", "Bearer " + token)
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(JSON.writeValueAsString(Map.of("addStockQuantity", 5))))
+                        .content(JSON.writeValueAsString(Map.of("addStockQuantity", 5, "addStockUnit", "PCS"))))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.status").value(400));
 

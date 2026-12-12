@@ -2,6 +2,7 @@ package com.petcare.backend.food
 
 import com.petcare.backend.error.AccessDeniedForResourceException
 import com.petcare.backend.error.FoodProductNotFoundException
+import com.petcare.backend.error.InvalidStockException
 import com.petcare.backend.food.dto.CreateFoodProductRequest
 import com.petcare.backend.food.dto.FoodProductDto
 import com.petcare.backend.food.dto.UpdateFoodProductRequest
@@ -39,15 +40,18 @@ class FoodProductService(
     @Transactional
     fun createProduct(request: CreateFoodProductRequest, email: String): FoodProductDto {
         val user = resolveUser(email)
+        val unit = requireNotNull(request.unit)
         val product = FoodProductEntity(
             user.persistedId,
             requireNotNull(request.name).trim { it <= ' ' },
             requireNotNull(request.category),
-            requireNotNull(request.unit),
+            unit.base,
         )
         applyFields(
-            product, request.brand, request.packageSizeGrams, request.dailyPortionGrams,
-            request.stockQuantity, request.reorderThreshold, request.notes,
+            product, request.brand,
+            request.packageSizeGrams?.let(::wholeQuantity),
+            request.dailyPortionGrams?.let(::wholeQuantity),
+            request.stockQuantity?.let(unit::toBase), request.reorderThreshold?.let(unit::toBase), request.notes,
         )
         return FoodProductDto.from(foodProductRepository.save(product))
     }
@@ -71,20 +75,30 @@ class FoodProductService(
         if (request.category != null) {
             product.category = request.category
         }
-        if (request.packageSizeGrams != null) {
-            product.packageSizeGrams = request.packageSizeGrams
+        if (request.unit == null &&
+            (request.stockQuantity != null || request.reorderThreshold != null)) {
+            throw InvalidStockException("Specify the unit for stock and threshold updates")
         }
-        if (request.dailyPortionGrams != null) {
-            product.dailyPortionGrams = request.dailyPortionGrams
+        // Old KG rows require an explicit pair of confirmed gram values. Never scale twice.
+        if (product.unit == StockUnit.KG && request.unit == StockUnit.G &&
+            request.stockQuantity != null && request.reorderThreshold != null) {
+            product.legacyStockQuantity = product.stockQuantity
+            product.legacyReorderThreshold = product.reorderThreshold
+            product.unit = StockUnit.G
+        } else if (request.unit != null && request.unit != product.unit) {
+            throw InvalidStockException("Stock unit does not match product")
+        }
+        if (request.packageSizeGrams != null && product.unit != StockUnit.PCS) {
+            product.packageSizeGrams = wholeQuantity(request.packageSizeGrams)
+        }
+        if (request.dailyPortionGrams != null && product.unit != StockUnit.PCS) {
+            product.dailyPortionGrams = wholeQuantity(request.dailyPortionGrams)
         }
         if (request.stockQuantity != null) {
-            product.stockQuantity = Math.max(0, request.stockQuantity)
+            product.stockQuantity = wholeQuantity(request.stockQuantity)
         }
         if (request.reorderThreshold != null) {
-            product.reorderThreshold = Math.max(0, request.reorderThreshold)
-        }
-        if (request.unit != null) {
-            product.unit = request.unit
+            product.reorderThreshold = wholeQuantity(request.reorderThreshold)
         }
         if (request.notes != null) {
             product.notes = blankToNull(request.notes)
@@ -148,11 +162,8 @@ class FoodProductService(
     @Transactional(readOnly = true)
     fun listLowStockSuggestions(email: String): List<FoodProductDto> {
         val user = resolveUser(email)
-        return foodProductRepository.findByOwnerIdOrderByNameAsc(user.persistedId).stream()
-            .filter(FoodProductEntity::isLowStock)
-            .filter { product -> shoppingListService.findOpenItemForProduct(user.persistedId, requireNotNull(product.id)).isEmpty() }
+        return foodProductRepository.findLowStockSuggestions(user.persistedId)
             .map(FoodProductDto::from)
-            .toList()
     }
 
     fun loadOwnedProduct(id: Long, email: String): FoodProductEntity {
@@ -179,8 +190,8 @@ class FoodProductService(
             notes: String?,
         ) {
             product.brand = blankToNull(brand)
-            product.packageSizeGrams = packageSize
-            product.dailyPortionGrams = dailyPortion
+            product.packageSizeGrams = packageSize.takeUnless { product.unit == StockUnit.PCS }
+            product.dailyPortionGrams = dailyPortion.takeUnless { product.unit == StockUnit.PCS }
             product.stockQuantity = if (stock != null) Math.max(0, stock) else 0
             product.reorderThreshold = if (threshold != null) Math.max(0, threshold) else 0
             product.notes = blankToNull(notes)

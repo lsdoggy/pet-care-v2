@@ -60,7 +60,7 @@ export function lowStockProducts(products: FoodProductDto[]): FoodProductDto[] {
 
 /** Days of food left (stock / daily portion); null when portion is unknown. */
 export function daysLeft(product: FoodProductDto): number | null {
-  if (!product.dailyPortionGrams || product.dailyPortionGrams <= 0) return null
+  if (product.unit === 'PCS' || !product.dailyPortionGrams || product.dailyPortionGrams <= 0) return null
   const stockGrams = product.unit === 'KG' ? product.stockQuantity * 1000 : product.stockQuantity
   return Math.max(0, Math.floor(stockGrams / product.dailyPortionGrams))
 }

@@ -1,16 +1,18 @@
 package com.petcare.backend.shopping.dto
 
+import com.petcare.backend.food.StockUnit
+import java.math.BigDecimal
 import jakarta.validation.constraints.Max
-import jakarta.validation.constraints.Min
+import jakarta.validation.constraints.NotNull
+import jakarta.validation.constraints.Positive
 
-/**
- * Body of POST /shopping-list/items/{id}/purchase.
- * `addStockQuantity` (optional, > 0) restocks the linked product inside the same transaction.
- * Sending it for a custom item (no productId) is rejected with 400 — explicit, per approved plan.
- */
+/** Omit the body to purchase without restocking. Otherwise send both quantity and unit. */
 @JvmRecord
 data class PurchaseItemRequest(
-    @field:Min(value = 1, message = "addStockQuantity must be at least 1")
+    @field:NotNull(message = "Restock quantity is required")
+    @field:Positive(message = "addStockQuantity must be positive")
     @field:Max(value = 1000000, message = "addStockQuantity is too large")
-    val addStockQuantity: Int?,
+    val addStockQuantity: BigDecimal?,
+    @field:NotNull(message = "Restock unit is required")
+    val addStockUnit: StockUnit?,
 )

@@ -8,6 +8,8 @@ import type { DeviceDto, NotificationDto, PetDto, UserDto } from '../api/types';
 import { tokenStore } from '../auth/tokenStore';
 import { colors } from '../theme/tokens';
 
+const isUnread = (n: NotificationDto) => n.channelStatus === 'SENT';
+
 interface SettingsScreenProps {
   user: UserDto;
   onUserChange: (user: UserDto) => void;
@@ -143,7 +145,7 @@ export function SettingsScreen({ user, onUserChange, onLogout }: SettingsScreenP
   };
 
   const markRead = useCallback(async (n: NotificationDto) => {
-    if (n.channelStatus === 'read') return;
+    if (!isUnread(n)) return;
     try {
       const token = await tokenStore.get();
       if (!token) return;
@@ -154,7 +156,7 @@ export function SettingsScreen({ user, onUserChange, onLogout }: SettingsScreenP
     }
   }, []);
 
-  const unread = notifications.filter((n) => n.channelStatus !== 'read').length;
+  const unread = notifications.filter(isUnread).length;
 
   return (
     <KeyboardAvoidingView style={styles.container} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
@@ -321,16 +323,20 @@ export function SettingsScreen({ user, onUserChange, onLogout }: SettingsScreenP
         ) : (
           notifications.map((n) => {
             const { title, body } = notificationText(n, language);
+            const actionable = isUnread(n);
+            const status = (language === 'ru' ? { PENDING: 'Ожидает отправки', SENT: 'Отправлено', FAILED: 'Ошибка доставки', READ: 'Прочитано' } : { PENDING: 'Pending', SENT: 'Sent', FAILED: 'Delivery failed', READ: 'Read' })[n.channelStatus];
             return (
-              <Pressable key={n.id} accessibilityRole="button" accessibilityLabel={`${title}. ${n.channelStatus === 'read' ? (language === 'ru' ? 'Прочитано' : 'Read') : (language === 'ru' ? 'Отметить прочитанным' : 'Mark as read')}`} onPress={() => void markRead(n)} style={styles.notifRow}>
-                <Text style={styles.notifDot}>{n.channelStatus === 'read' ? '・' : '●'}</Text>
+              <Pressable key={n.id} disabled={!actionable} accessibilityRole={actionable ? 'button' : 'text'}
+                accessibilityLabel={`${title}. ${actionable ? (language === 'ru' ? 'Отметить прочитанным' : 'Mark as read') : status}`}
+                onPress={actionable ? () => void markRead(n) : undefined} style={styles.notifRow}>
+                <Text style={styles.notifDot}>{actionable ? '●' : '・'}</Text>
                 <View style={{ flex: 1 }}>
-                  <Text style={[styles.rowTitle, n.channelStatus === 'read' && styles.readText]}>
+                  <Text style={[styles.rowTitle, !actionable && styles.readText]}>
                     {title}
                   </Text>
                   <Text style={styles.rowHint}>{body}</Text>
                   <Text style={styles.rowHint}>
-                    {new Date(n.createdAt).toLocaleString(language)} · {n.type === 'email' ? (language === 'ru' ? 'Почта' : 'Email') : 'Push'} · {(language === 'ru' ? { pending: 'Ожидает отправки', sent: 'Отправлено', failed: 'Ошибка доставки', read: 'Прочитано' } : { pending: 'Pending', sent: 'Sent', failed: 'Delivery failed', read: 'Read' })[n.channelStatus]}
+                    {new Date(n.createdAt).toLocaleString(language)} · {n.type === 'EMAIL' ? (language === 'ru' ? 'Почта' : 'Email') : 'Push'} · {status}
                   </Text>
                 </View>
               </Pressable>

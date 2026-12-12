@@ -96,7 +96,7 @@ class WebPushFlowTest {
         when(nativeSender.send(eq(List.of(nativeToken)), anyString(), anyString(), anyString()))
                 .thenReturn(List.of(nativeToken));
         var service = new NotificationService(notifications, devices, users, List.of(nativeSender),
-                mock(MailSender.class), subscriptions);
+                mock(MailSender.class), subscriptions, mock(NotificationRetryQueue.class));
 
         String title = "Internal test reminder";
         service.push(owner, title, "Private test subject", Map.of("petId", 123));

@@ -26,6 +26,7 @@ class NotificationService(
     private val pushSenders: List<PushSender>,
     private val mailSender: MailSender,
     private val webPush: WebPushSubscriptions,
+    private val retries: NotificationRetryQueue,
 ) {
     private val mapper: ObjectMapper = ObjectMapper()
 
@@ -63,7 +64,7 @@ class NotificationService(
     /**
      * Creates a push notification row and fans it out to all enabled devices of the user.
      * Delivery failures do NOT throw: the row stays visible with channel_status=failed
-     * (the minimal retry pass re-sends those rows later).
+     * (eligible rows are retried within the delivery window).
      */
     @Transactional
     fun push(user: UserEntity, title: String, body: String, payload: Map<String, Any?>?) {
@@ -89,45 +90,37 @@ class NotificationService(
         applyDeliveryResult(notification, delivered)
     }
 
-    /**
-     * Minimal retry pass (called by the scheduler): re-delivers rows that are still
-     * "pending" (no device was registered at creation time) or "failed". After
-     * the retry window expires, the row is skipped.
-     */
-    @Transactional
     fun retryPendingAndFailed(): Int {
-        val retryable = notificationRepository
-            .findByChannelStatusInOrderByCreatedAtAsc(listOf(ChannelStatus.PENDING, ChannelStatus.FAILED))
         var retried = 0
-        val now = Instant.now()
-        for (n in retryable) {
-            if (n.sentAt?.isBefore(now.minusSeconds(GIVE_UP_AFTER_SECONDS)) == true) {
-                continue
+        for (row in retries.claim(Instant.now())) {
+            // The batch shares one lease. Leave unsent rows due if a slow sender used it up.
+            if (Instant.now() >= requireNotNull(row.nextAttemptAt)) break
+            try {
+                if (retry(row)) retried++
+            } catch (ex: RuntimeException) {
+                log.warn("Retry failed for notification {} ({})", row.id, ex.javaClass.simpleName)
             }
-            val owner = userRepository.findById(n.userId).orElse(null)
-            if (owner == null || owner.isDeactivated()) {
-                continue
-            }
-            if (n.type == NotificationType.PUSH) {
-                if (!owner.isPushNotificationsEnabled()) {
-                    continue
-                }
-                val tokens = deviceRepository
-                    .findByUserIdAndPushEnabledTrue(n.userId).map(UserDeviceEntity::getToken)
-                if (deliverPush(n, tokens)) {
-                    retried++
-                }
-                bumpAttempt(n, now)
-            } else {
-                if (mailSender.send(owner.email, n.title, n.body)) {
-                    applyDeliveryResult(n, true)
-                    retried++
-                } else {
-                    bumpAttempt(n, now)
-                }
-            }
+            retries.finish(row, Instant.now())
         }
         return retried
+    }
+
+    private fun retry(row: NotificationEntity): Boolean {
+        val owner = userRepository.findById(row.userId).orElse(null) ?: return false
+        if (owner.isDeactivated()) return false
+        val push = row.type == NotificationType.PUSH
+        if (push && !owner.isPushNotificationsEnabled()) return false
+        val tokens = if (push) deviceRepository.findByUserIdAndPushEnabledTrue(row.userId)
+            .map(UserDeviceEntity::getToken) else emptyList()
+        val now = Instant.now()
+        if (now >= row.createdAt.plusSeconds(RETRY_WINDOW_SECONDS) || now >= requireNotNull(row.nextAttemptAt)) {
+            return false
+        }
+        row.sentAt = now
+        if (push) return deliverPush(row, tokens)
+        val delivered = mailSender.send(owner.email, row.title, row.body)
+        if (delivered) applyDeliveryResult(row, true)
+        return delivered
     }
 
     private fun deliverPush(notification: NotificationEntity, tokens: List<String>): Boolean {
@@ -157,11 +150,7 @@ class NotificationService(
     private fun applyDeliveryResult(notification: NotificationEntity, delivered: Boolean) {
         notification.channelStatus = if (delivered) ChannelStatus.SENT else ChannelStatus.FAILED
         notification.sentAt = Instant.now()
-    }
-
-    private fun bumpAttempt(n: NotificationEntity, now: Instant) {
-        // sent_at doubles as "last attempt" marker for the give-up window.
-        n.sentAt = now
+        notification.nextAttemptAt = notification.nextRetry(requireNotNull(notification.sentAt))
     }
 
     private fun toJson(payload: Map<String, Any?>?): String? {
@@ -178,7 +167,5 @@ class NotificationService(
 
     companion object {
         private val log: Logger = LoggerFactory.getLogger(NotificationService::class.java)
-
-        private const val GIVE_UP_AFTER_SECONDS = 24 * 3600L
     }
 }

@@ -378,7 +378,10 @@ export interface CreateFoodProductRequest {
   notes?: string | null
 }
 
-export type UpdateFoodProductRequest = Partial<CreateFoodProductRequest>
+export type UpdateFoodProductRequest = Partial<CreateFoodProductRequest> & (
+  | { unit: StockUnit }
+  | { stockQuantity?: null; reorderThreshold?: null }
+)
 
 export interface ShoppingItemDto {
   id: number
@@ -410,6 +413,6 @@ export interface UpdateShoppingItemRequest {
 }
 
 export interface PurchaseItemRequest {
-  /** Optional restock amount applied to the linked product in the same transaction. */
-  addStockQuantity?: number | null
+  addStockUnit: StockUnit
+  addStockQuantity: number
 }

@@ -7,6 +7,7 @@ import com.petcare.backend.error.ShoppingItemNotFoundException
 import com.petcare.backend.food.FoodProductEntity
 import com.petcare.backend.food.FoodProductRepository
 import com.petcare.backend.food.StockUnit
+import com.petcare.backend.food.wholeQuantity
 import com.petcare.backend.isJavaBlank
 import com.petcare.backend.shopping.dto.CreateShoppingItemRequest
 import com.petcare.backend.shopping.dto.PurchaseItemRequest
@@ -118,7 +119,7 @@ class ShoppingListService(
             .orElseThrow { ShoppingItemNotFoundException(id) }
         val addStock = request?.addStockQuantity
 
-        if (addStock != null && addStock > 0 && item.productId == null) {
+        if (addStock != null && item.productId == null) {
             throw InvalidPurchaseOperationException(
                 "addStockQuantity can only be applied to items linked to a food product",
             )
@@ -133,10 +134,18 @@ class ShoppingListService(
         if (!item.purchased) {
             item.purchased = true
 
-            if (addStock != null && addStock > 0 && product != null) {
+            if (addStock != null && product != null) {
                 // Same transaction as the item update above — both rows commit or roll back together.
-                val next = Math.max(0, product.stockQuantity + addStock)
-                product.stockQuantity = next
+                val unit = requireNotNull(request.addStockUnit)
+                if (unit.base != product.unit.base || (product.unit == StockUnit.KG && unit != StockUnit.KG)) {
+                    throw InvalidPurchaseOperationException("Incompatible restock unit")
+                }
+                // Unconfirmed legacy KG counters still use whole kilograms.
+                val delta = if (product.unit == StockUnit.KG) wholeQuantity(addStock) else unit.toBase(addStock)
+                if (product.stockQuantity > 1_000_000 - delta) {
+                    throw InvalidPurchaseOperationException("Stock limit exceeded")
+                }
+                product.stockQuantity += delta
             }
         }
         return ShoppingItemDto.from(item)

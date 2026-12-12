@@ -14,11 +14,11 @@ export interface UserDto {
   createdAt: string;
 }
 
-/** Mirrors backend ChannelStatus enum (stored lowercase in the DB). 'read' = user has seen it. */
-export type NotificationChannelStatus = 'pending' | 'sent' | 'failed' | 'read';
+/** Mirrors backend ChannelStatus enum in the JSON feed. */
+export type NotificationChannelStatus = 'PENDING' | 'SENT' | 'FAILED' | 'READ';
 
 /** Mirrors backend NotificationType enum: delivery channel of the notification. */
-export type NotificationType = 'push' | 'email';
+export type NotificationType = 'PUSH' | 'EMAIL';
 
 /** One row of GET /api/v1/notifications (newest first). */
 export interface NotificationDto {
@@ -373,7 +373,10 @@ export interface CreateFoodProductRequest {
 }
 
 /** PATCH semantics: null/undefined = keep current value. */
-export type UpdateFoodProductRequest = Partial<CreateFoodProductRequest>;
+export type UpdateFoodProductRequest = Partial<CreateFoodProductRequest> & (
+  | { unit: StockUnit }
+  | { stockQuantity?: null; reorderThreshold?: null }
+);
 
 export interface CreateShoppingItemRequest {
   /** Linked mode ("Add to Shopping List"). */
@@ -385,6 +388,6 @@ export interface CreateShoppingItemRequest {
 }
 
 export interface PurchaseItemRequest {
-  /** Optional restock amount applied to the linked product in the same transaction. */
-  addStockQuantity?: number | null;
+  addStockUnit: StockUnit;
+  addStockQuantity: number;
 }

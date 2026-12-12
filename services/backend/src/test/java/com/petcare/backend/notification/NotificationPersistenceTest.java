@@ -1,6 +1,6 @@
 package com.petcare.backend.notification;
 
-import java.util.List;
+import java.time.Instant;
 import java.util.UUID;
 
 import jakarta.persistence.EntityManager;
@@ -39,6 +39,7 @@ class NotificationPersistenceTest {
         assertThat(notifications.countByUserIdAndChannelStatus(userId, ChannelStatus.PENDING)).isEqualTo(2);
         var storedPush = notifications.findById(push.getId()).orElseThrow();
         var storedMail = notifications.findById(mail.getId()).orElseThrow();
+        assertThat(storedPush.getNextAttemptAt()).isEqualTo(storedPush.getCreatedAt().plusSeconds(60));
         assertThat(storedPush.getType()).isEqualTo(NotificationType.PUSH);
         assertThat(storedMail.getType()).isEqualTo(NotificationType.EMAIL);
 
@@ -49,7 +50,7 @@ class NotificationPersistenceTest {
 
         var sentPush = notifications.findById(push.getId()).orElseThrow();
         assertThat(sentPush.getChannelStatus()).isEqualTo(ChannelStatus.SENT);
-        assertThat(notifications.findByChannelStatusInOrderByCreatedAtAsc(List.of(ChannelStatus.PENDING, ChannelStatus.FAILED)))
+        assertThat(notifications.lockDue(Instant.now().plusSeconds(120), Instant.now().minusSeconds(86400)))
                 .extracting(NotificationEntity::getId)
                 .contains(mail.getId())
                 .doesNotContain(push.getId());

@@ -64,7 +64,7 @@ class GlobalExceptionHandler {
     fun handleResourceNotFound(ex: RuntimeException): ResponseEntity<ApiError> =
         error(HttpStatus.NOT_FOUND, ex.message)
 
-    @ExceptionHandler(InvalidPurchaseOperationException::class, InvalidFileException::class)
+    @ExceptionHandler(InvalidPurchaseOperationException::class, InvalidStockException::class, InvalidFileException::class)
     fun handleInvalidRequest(ex: RuntimeException): ResponseEntity<ApiError> =
         error(HttpStatus.BAD_REQUEST, ex.message)
 

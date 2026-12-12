@@ -1,3 +1,4 @@
+import StockPage from '../src/pages/StockPage'
 import { afterEach, expect, it, vi } from 'vitest'
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
@@ -108,4 +109,18 @@ it('translates a partial dashboard failure without fetching again', async () => 
     cleanup()
     localStorage.removeItem('petcare.language')
   }
+})
+
+it.each([['KG', 2], ['G', 2000]])('shows the same days and package fill for %s on Home and Stock', async (unit, stockQuantity) => {
+  const product = { id: 1, name: 'Test food', category: 'DRY', unit, stockQuantity,
+    dailyPortionGrams: 100, reorderThreshold: stockQuantity, packageSizeGrams: 3000, lowStock: true }
+  vi.stubGlobal('fetch', vi.fn(async (url: string) => ({
+    ok: true, status: 200, json: async () => url.endsWith('/food-products') ? [product] : [],
+  })))
+  const home = render(<MemoryRouter><HomePage /></MemoryRouter>)
+  expect(await screen.findByText('Хватит ещё на 20 дней')).toBeTruthy()
+  home.unmount()
+  render(<MemoryRouter><StockPage /></MemoryRouter>)
+  expect(await screen.findByText(/Хватит ещё на 20 дней/)).toBeTruthy()
+  expect(screen.getByRole('progressbar').getAttribute('aria-valuenow')).toBe('67')
 })

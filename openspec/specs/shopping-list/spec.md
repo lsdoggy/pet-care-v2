@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Зафиксировать baseline фактического backend списка покупок pet-care-v2: персональный чек-лист, связанные и произвольные позиции, последовательную дедупликацию, подтверждение покупки и явное пополнение запаса. Основание: контроллер, сервис, DTO, миграция V5 и интеграционные тесты FoodShoppingFlowTest. Прогнозирование расхода, автоматическая конвертация единиц и конкурентная exactly-once обработка не реализованы.
+Зафиксировать baseline фактического backend списка покупок pet-care-v2: персональный чек-лист, связанные и произвольные позиции, последовательную дедупликацию, подтверждение покупки и явное пополнение запаса. Основание: контроллер, сервис, DTO, миграция V5 и интеграционные тесты FoodShoppingFlowTest. Прогнозирование расхода и конкурентная exactly-once обработка не реализованы.
 
 Источники реализации: [ShoppingListController](../../../services/backend/src/main/kotlin/com/petcare/backend/shopping/ShoppingListController.kt), [ShoppingListService](../../../services/backend/src/main/kotlin/com/petcare/backend/shopping/ShoppingListService.kt), [CreateShoppingItemRequest](../../../services/backend/src/main/kotlin/com/petcare/backend/shopping/dto/CreateShoppingItemRequest.kt), [PurchaseItemRequest](../../../services/backend/src/main/kotlin/com/petcare/backend/shopping/dto/PurchaseItemRequest.kt), [FoodProductService](../../../services/backend/src/main/kotlin/com/petcare/backend/food/FoodProductService.kt), [миграция V5](../../../services/backend/src/main/resources/db/migration/V5__create_food_shopping_tables.sql), [FoodShoppingFlowTest](../../../services/backend/src/test/java/com/petcare/backend/FoodShoppingFlowTest.java).
 
@@ -74,14 +74,22 @@ Backend SHALL через PATCH менять только customName, quantity и
 
 ### Requirement: Purchase и атомарное пополнение stock
 
-Backend SHALL обрабатывать POST `/api/v1/shopping-list/items/{id}/purchase` одной сервисной транзакцией: впервые выставлять isPurchased=true и purchasedAt, а запас связанного продукта увеличивать только при явном addStockQuantity.
+Backend SHALL обрабатывать POST `/api/v1/shopping-list/items/{id}/purchase` одной сервисной транзакцией: впервые выставлять isPurchased=true и purchasedAt, а запас связанного продукта увеличивать только при явной паре addStockQuantity и addStockUnit.
 
 #### Scenario: Покупка с пополнением
-- **WHEN** открытая связанная позиция покупается с addStockQuantity в диапазоне 1–1000000
-- **THEN** ответ 200 содержит купленную строку с purchasedAt, а stockQuantity продукта увеличивается ровно на addStockQuantity; quantity покупки, её unit и packageSizeGrams продукта не участвуют в пересчёте.
+- **WHEN** открытая связанная позиция покупается с положительным addStockQuantity и обязательным addStockUnit
+- **THEN** ответ 200 содержит купленную строку с purchasedAt, а stockQuantity увеличивается на указанное пополнение в единице продукта. Оба клиента явно передают количество и единицу заказа. Для остатка G пополнение 1 KG даёт 1000 G. Упаковка не участвует в пересчёте.
+
+#### Scenario: Неполные данные для пополнения
+- **WHEN** в теле запроса отсутствует количество или единица пополнения
+- **THEN** сервер возвращает 400. Состояние покупки и остаток не меняются.
+
+#### Scenario: Несовместимое пополнение
+- **WHEN** смешиваются PCS и масса, вводится доля базовой единицы, итог превышает 1 000 000 или попытка добавить граммы относится к неподтверждённому KG
+- **THEN** 400, позиция остаётся открытой, запас не меняется.
 
 #### Scenario: Покупка без тела
-- **WHEN** позиция покупается без тела запроса либо без addStockQuantity
+- **WHEN** позиция покупается без тела запроса
 - **THEN** она отмечается купленной без изменения stock; это разрешено и для произвольной позиции.
 
 #### Scenario: Пополнение несвязанной позиции

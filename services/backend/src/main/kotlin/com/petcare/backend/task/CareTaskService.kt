@@ -5,6 +5,7 @@ import com.petcare.backend.error.CareTaskNotFoundException
 import com.petcare.backend.error.InvalidRecurrenceRuleException
 import com.petcare.backend.error.PetNotFoundException
 import com.petcare.backend.food.FoodProductService
+import com.petcare.backend.food.StockUnit
 import com.petcare.backend.isJavaBlank
 import com.petcare.backend.pet.PetEntity
 import com.petcare.backend.pet.PetRepository
@@ -143,7 +144,7 @@ class CareTaskService(
         }
         val product = matches.first()
         val portion = product.dailyPortionGrams ?: 0
-        if (portion > 0) {
+        if (product.unit == StockUnit.G && portion > 0) {
             foodProductService.addStockQuantity(product, -portion)
         }
         if (product.isLowStock() &&
